@@ -14,8 +14,9 @@ export default function Footer() {
 
         <div className="footer-nav">
           <a href="/about">About Us</a>
-          <a href="/#how">How It Works</a>
-          <a href="/#fleet">Our Fleet</a>
+          <a href="/faq">FAQ</a>
+          <a href="/how-it-works">How It Works</a>
+          <a href="/our-fleet">Our Fleet</a>
           <a href="/#why">Why Choose Us</a>
           <a href="/#contact">Contact</a>
         </div>
