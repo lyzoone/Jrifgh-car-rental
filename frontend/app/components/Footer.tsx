@@ -23,7 +23,7 @@ export default function Footer() {
           <a href="/how-it-works">How It Works</a>
           <a href="/our-fleet">Our Fleet</a>
           <a href="/#why">Why Choose Us</a>
-          <a href="/#contact">Contact</a>
+          <a href="/contact">Contact Us</a>
         </div>
       </div>
 
