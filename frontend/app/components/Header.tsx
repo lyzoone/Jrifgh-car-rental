@@ -18,7 +18,7 @@ export default function Header() {
       </nav>
 
       <a className="login-link" href="/#contact">Contact</a>
-      <a className="nav-button" href="/#booking">Book Now</a>
+      <a className="nav-button" href="/booking">Book Now</a>
     </header>
   );
 }
