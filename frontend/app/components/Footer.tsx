@@ -13,6 +13,7 @@ export default function Footer() {
         <p>Reliable car rental for discovering Morocco at your own pace.</p>
 
         <div className="footer-nav">
+          <a href="/about">About Us</a>
           <a href="/#how">How It Works</a>
           <a href="/#fleet">Our Fleet</a>
           <a href="/#why">Why Choose Us</a>
