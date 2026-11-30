@@ -30,7 +30,7 @@ export default function Home() {
           <span className="kicker">RENT. EXPLORE. EXPERIENCE.</span>
           <h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1>
           <p>Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.</p>
-          <div className="hero-actions"><a className="primary-btn" href="#booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
+          <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
         </div>
         <div className="hero-visual">
           <div className="hero-car-panel"><img src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1400&q=90" alt="Modern car ready for a journey" /></div>
