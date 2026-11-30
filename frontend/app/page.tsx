@@ -79,7 +79,7 @@ export default function Home() {
 
       <section className="discover" id="how"><div><span className="kicker light">MADE FOR DISCOVERY</span><h2>Discover Morocco.<br /><em>Make it yours.</em></h2><p>From the Atlantic coast to the Atlas Mountains, take the scenic route and make every mile memorable.</p><a className="white-btn" href="#booking">Start Your Journey <span>→</span></a></div></section>
 
-      <footer className="footer" id="contact"><div className="footer-main"><a className="logo footer-logo" href="#"><span className="logo-symbol">J</span><span>JRIFGH<small>CAR RENTAL</small></span></a><p>Reliable car rental for discovering Morocco at your own pace.</p><div className="footer-nav"><a href="#how">How It Works</a><a href="#fleet">Our Fleet</a><a href="#why">Why Choose Us</a><a href="#contact">Contact</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} JRIFGH Car Rental. All rights reserved.</span><span>Rabat · Temara · Morocco</span></div></footer>
+      <footer className="footer" id="contact"><div className="footer-main"><a className="logo footer-logo" href="#"><span className="logo-symbol">J</span><span>JRIFGH<small>CAR RENTAL</small></span></a><p>Reliable car rental for discovering Morocco at your own pace.</p><div className="footer-nav"><a href="#how">How It Works</a><a href="#fleet">Our Fleet</a><a href="#why">Why Choose Us</a><a href="#contact">Contact</a></div></div><div className="footer-bottom"><span>© 2026 JRIFGH Car Rental. All rights reserved.</span><span>Rabat · Temara · Morocco</span></div></footer>
     </main>
   );
 }
