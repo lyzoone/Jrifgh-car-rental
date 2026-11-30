@@ -58,7 +58,7 @@ export default function OurFleetPage() {
           <span className="kicker light">READY TO HIT THE ROAD?</span>
           <h2>Your Morocco journey<br /><em>starts with the right car.</em></h2>
           <p>Tell us your travel dates and preferred pick-up location. Our team can help you choose a vehicle.</p>
-          <a className="white-btn" href="/#booking">Plan Your Rental <span>→</span></a>
+          <a className="white-btn" href="/booking">Plan Your Rental <span>→</span></a>
         </div>
       </section>
     </main>
