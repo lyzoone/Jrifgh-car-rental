@@ -59,7 +59,7 @@ export default function FAQPage() {
         <div style={{ textAlign: "center", marginTop: "48px" }}>
           <h3>Still have a question?</h3>
           <p>Contact our team and we'll be happy to help.</p>
-          <a className="primary-btn" href="/#contact">Contact JRIFGH</a>
+          <a className="primary-btn" href="/contact">Contact JRIFGH</a>
         </div>
       </section>
     </main>
