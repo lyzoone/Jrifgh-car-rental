@@ -12,7 +12,7 @@ export default function Header() {
       <nav aria-label="Main navigation">
         <a href="/">Home</a>
         <a href="/how-it-works">How It Works</a>
-        <a href="/#fleet">Rental Details</a>
+        <a href="/our-fleet">Our Fleet</a>
         <a href="/#why">Why Choose Us</a>
         <a href="/#reviews">Testimonials</a>
       </nav>
