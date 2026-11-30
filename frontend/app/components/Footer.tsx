@@ -1,0 +1,29 @@
+export default function Footer() {
+  return (
+    <footer className="footer" id="contact">
+      <div className="footer-main">
+        <a className="logo footer-logo" href="/">
+          <span className="logo-symbol">J</span>
+          <span>
+            JRIFGH
+            <small>CAR RENTAL</small>
+          </span>
+        </a>
+
+        <p>Reliable car rental for discovering Morocco at your own pace.</p>
+
+        <div className="footer-nav">
+          <a href="/#how">How It Works</a>
+          <a href="/#fleet">Our Fleet</a>
+          <a href="/#why">Why Choose Us</a>
+          <a href="/#contact">Contact</a>
+        </div>
+      </div>
+
+      <div className="footer-bottom">
+        <span>© 2026 JRIFGH Car Rental. All rights reserved.</span>
+        <span>Rabat · Temara · Morocco</span>
+      </div>
+    </footer>
+  );
+}
