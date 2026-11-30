@@ -17,6 +17,7 @@ export default function Footer() {
           <a href="/faq">FAQ</a>
           <a href="/terms-and-conditions">Terms and Conditions</a>
           <a href="/privacy-policy">Privacy Policy</a>
+          <a href="/cancellation-and-refund-policy">Cancellation and Refund Policy</a>
           <a href="/how-it-works">How It Works</a>
           <a href="/our-fleet">Our Fleet</a>
           <a href="/#why">Why Choose Us</a>
