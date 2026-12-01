@@ -43,11 +43,11 @@ export default function AdminDashboardPage() {
               <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "17px" }}>Recent Reservations</h2>
               <p style={{ margin: 0, color: "#879197", fontSize: "10px" }}>The latest customer bookings will appear here.</p>
             </div>
-            <span style={{ color: "#879197", fontSize: "9px", fontWeight: 700, letterSpacing: ".7px" }}>NO LIVE DATA YET</span>
+            <a href="/admin/reservations" style={{ color: "#087c8b", fontSize: "9px", fontWeight: 800, letterSpacing: ".5px" }}>VIEW ALL RESERVATIONS →</a>
           </div>
           <div style={{ border: "1px dashed #d7e1e3", borderRadius: "4px", padding: "30px 18px", textAlign: "center" }}>
             <p style={{ margin: "0 0 6px", color: "#43535b", fontSize: "12px", fontWeight: 700 }}>No reservations to display</p>
-            <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>Reservation activity will be shown after the booking system and database are connected.</p>
+            <p style={{ margin: "0 auto", color: "#879197", fontSize: "10px", lineHeight: 1.7, maxWidth: "440px" }}>New bookings will appear here. Select any reservation to open its full details and manage the rental.</p>
           </div>
         </section>
 
