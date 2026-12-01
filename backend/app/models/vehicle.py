@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, Numeric, SmallInteger, String, Text, Uuid, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
@@ -27,7 +28,7 @@ class Vehicle(Base):
     model: Mapped[str] = mapped_column(String(50), nullable=False)
     category: Mapped[str] = mapped_column(String(50), nullable=False)
     year: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
-    daily_rate: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    daily_rate: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     transmission: Mapped[str] = mapped_column(String(20), nullable=False)
     fuel_type: Mapped[str] = mapped_column(String(20), nullable=False)
     seats: Mapped[int] = mapped_column(SmallInteger, nullable=False)
@@ -41,4 +42,9 @@ class Vehicle(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    reservations: Mapped[list[Reservation]] = relationship(back_populates="vehicle")
+    photos: Mapped[list[VehiclePhoto]] = relationship(
+        back_populates="vehicle", cascade="all, delete-orphan"
     )
