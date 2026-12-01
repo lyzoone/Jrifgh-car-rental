@@ -59,13 +59,13 @@ export default function AdminDashboardPage() {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "13px" }}>
             {sections.map((section) => (
-              <article key={section.number} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "20px", display: "flex", gap: "15px", alignItems: "flex-start" }}>
+              <a key={section.number} href={section.title === "Vehicles" ? "/admin/vehicles" : section.title === "Reservations" ? "/admin/reservations" : "#"} aria-disabled={section.title !== "Vehicles" && section.title !== "Reservations"} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "20px", display: "flex", gap: "15px", alignItems: "flex-start", textDecoration: "none", cursor: section.title === "Vehicles" || section.title === "Reservations" ? "pointer" : "default" }}>
                 <span style={{ color: "#087c8b", background: "#e8f3f4", borderRadius: "3px", padding: "9px 10px", fontSize: "10px", fontWeight: 800 }}>{section.number}</span>
                 <div>
                   <h3 style={{ margin: "1px 0 7px", color: "#263740", fontSize: "13px" }}>{section.title}</h3>
                   <p style={{ margin: 0, color: "#66737b", fontSize: "10px", lineHeight: 1.7 }}>{section.description}</p>
                 </div>
-              </article>
+              </a>
             ))}
           </div>
         </section>
