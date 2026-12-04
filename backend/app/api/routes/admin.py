@@ -28,6 +28,95 @@ router = APIRouter(
 )
 
 
+
+@router.get(
+    "/dashboard/summary",
+    status_code=status.HTTP_200_OK,
+)
+def get_dashboard_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return current fleet, customer, reservation, payment, and revenue totals."""
+
+    from collections import defaultdict
+    from decimal import Decimal
+
+    from app.schemas.admin import (
+        AdminDashboardSummary,
+        DashboardRecentReservation,
+        RevenueByCurrency,
+    )
+
+    total_vehicles = db.scalar(select(func.count()).select_from(Vehicle)) or 0
+    total_customers = db.scalar(select(func.count()).select_from(Customer)) or 0
+    total_reservations = db.scalar(select(func.count()).select_from(Reservation)) or 0
+    total_payments = db.scalar(select(func.count()).select_from(Payment)) or 0
+
+    reservation_status_counts = {
+        reservation_status: count
+        for reservation_status, count in db.execute(
+            select(Reservation.reservation_status, func.count())
+            .group_by(Reservation.reservation_status)
+        ).all()
+    }
+    vehicle_status_counts = {
+        availability_status: count
+        for availability_status, count in db.execute(
+            select(Vehicle.availability_status, func.count())
+            .group_by(Vehicle.availability_status)
+        ).all()
+    }
+
+    revenue_totals = defaultdict(Decimal)
+    collected_payments = db.execute(
+        select(Payment.currency, func.sum(Payment.amount))
+        .where(
+            Payment.payment_status.in_(
+                ["Paid", "Partially Paid", "Partially Refunded", "Refunded"]
+            )
+        )
+        .group_by(Payment.currency)
+    ).all()
+    for currency, amount in collected_payments:
+        revenue_totals[currency] += amount or Decimal("0")
+
+    successful_refunds = db.execute(
+        select(Refund.currency, func.sum(Refund.amount))
+        .where(Refund.refund_status == "Succeeded")
+        .group_by(Refund.currency)
+    ).all()
+    for currency, amount in successful_refunds:
+        revenue_totals[currency] -= amount or Decimal("0")
+
+    revenue_by_currency = [
+        RevenueByCurrency(currency=currency, amount=amount)
+        for currency, amount in sorted(revenue_totals.items())
+    ]
+
+    recent_records = db.scalars(
+        select(Reservation)
+        .order_by(Reservation.created_at.desc(), Reservation.id.desc())
+        .limit(5)
+    ).all()
+    recent_reservations = [
+        DashboardRecentReservation.model_validate(record)
+        for record in recent_records
+    ]
+
+    return AdminDashboardSummary(
+        total_vehicles=total_vehicles,
+        total_customers=total_customers,
+        total_reservations=total_reservations,
+        total_payments=total_payments,
+        pending_reservations=reservation_status_counts.get("Pending", 0),
+        reservation_status_counts=reservation_status_counts,
+        vehicle_status_counts=vehicle_status_counts,
+        revenue_by_currency=revenue_by_currency,
+        recent_reservations=recent_reservations,
+    )
+
+
 @router.get("/test")
 def admin_test(
     current_user: User = Depends(require_role("Admin")),
