@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Payment, PricingRule, Reservation, User
+from app.models import Customer, Payment, PricingRule, Reservation, User, Vehicle
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.payment import PaymentRead
 from app.schemas.pricing_rule import (
@@ -17,6 +17,7 @@ from app.schemas.pricing_rule import (
     PricingRuleUpdate,
 )
 from app.schemas.reservation import ReservationRead
+from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
 
 
 router = APIRouter(
@@ -368,3 +369,115 @@ def update_pricing_rule(
 
     db.refresh(pricing_rule)
     return pricing_rule
+
+@router.post(
+    "/vehicles",
+    response_model=VehicleRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_vehicle(
+    data: VehicleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Add a vehicle to the rental fleet."""
+
+    vehicle = Vehicle(**data.model_dump())
+    db.add(vehicle)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vehicle could not be created.",
+        )
+
+    db.refresh(vehicle)
+    return vehicle
+
+
+@router.patch(
+    "/vehicles/{vehicle_id}",
+    response_model=VehicleRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_vehicle(
+    vehicle_id: uuid.UUID,
+    data: VehicleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update fleet details or the operational availability status."""
+
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vehicle not found.",
+        )
+
+    updates = data.model_dump(exclude_unset=True)
+    required_fields = {
+        "name",
+        "brand",
+        "model",
+        "category",
+        "daily_rate",
+        "transmission",
+        "fuel_type",
+        "seats",
+        "luggage_capacity",
+        "availability_status",
+    }
+
+    for field in required_fields:
+        if field in updates and updates[field] is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} cannot be null.",
+            )
+
+    if not updates:
+        return vehicle
+
+    merged_values = {
+        "name": vehicle.name,
+        "brand": vehicle.brand,
+        "model": vehicle.model,
+        "category": vehicle.category,
+        "year": vehicle.year,
+        "daily_rate": vehicle.daily_rate,
+        "transmission": vehicle.transmission,
+        "fuel_type": vehicle.fuel_type,
+        "seats": vehicle.seats,
+        "luggage_capacity": vehicle.luggage_capacity,
+        "description": vehicle.description,
+        "availability_status": vehicle.availability_status,
+    }
+    merged_values.update(updates)
+
+    try:
+        VehicleCreate.model_validate(merged_values)
+    except ValidationError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The updated vehicle contains invalid field values.",
+        )
+
+    for field, value in updates.items():
+        setattr(vehicle, field, value)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vehicle update could not be completed.",
+        )
+
+    db.refresh(vehicle)
+    return vehicle
+
