@@ -13,6 +13,7 @@ from app.models import Payment, Reservation, ReservationStatusHistory, User
 from app.services.payment_providers import (
     PaymentProvider,
     PaymentProviderNotConfigured,
+    SandboxPaymentProvider,
     get_payment_provider,
 )
 from app.schemas.payment import (
@@ -44,7 +45,7 @@ def _get_checkout_provider() -> PaymentProvider:
         ) from exc
 
 
-def _require_sandbox_provider() -> PaymentProvider:
+def _require_sandbox_provider() -> SandboxPaymentProvider:
     """Only allow simulated completion while sandbox mode is explicitly selected."""
     settings = get_settings()
     if (
@@ -55,7 +56,13 @@ def _require_sandbox_provider() -> PaymentProvider:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Sandbox payment endpoints are not available.",
         )
-    return get_payment_provider(settings)
+    provider = get_payment_provider(settings)
+    if not isinstance(provider, SandboxPaymentProvider):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sandbox payment endpoints are not available.",
+        )
+    return provider
 
 
 def _checkout_response(
@@ -140,21 +147,21 @@ def create_sandbox_checkout(
             detail="This reservation already has a successful payment.",
         )
 
-    pending_sandbox = next(
+    pending_for_provider = next(
         (
             payment
             for payment in existing_payments
             if payment.payment_status == "Pending"
-            and payment.payment_provider == "Sandbox"
+            and payment.payment_provider == provider.payment_provider
         ),
         None,
     )
-    if pending_sandbox is not None:
-        return _checkout_response(pending_sandbox, provider)
+    if pending_for_provider is not None:
+        return _checkout_response(pending_for_provider, provider)
 
     if any(
         payment.payment_status == "Pending"
-        and payment.payment_provider != "Sandbox"
+        and payment.payment_provider != provider.payment_provider
         for payment in existing_payments
     ):
         raise HTTPException(
@@ -167,7 +174,7 @@ def create_sandbox_checkout(
         amount=reservation.total_price,
         currency=reservation.currency,
         payment_method="Card",
-        payment_provider="Sandbox",
+        payment_provider=provider.payment_provider,
         payment_status="Pending",
     )
     db.add(payment)
