@@ -30,19 +30,20 @@ router = APIRouter(prefix="/payments", tags=["Payments"])
 def _get_checkout_provider() -> PaymentProvider:
     """Resolve checkout mode and fail closed when no live adapter exists."""
     settings = get_settings()
-    if settings.environment == "production":
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Sandbox checkout is not available in production.",
-        )
-
     try:
-        return get_payment_provider(settings)
+        provider = get_payment_provider(settings)
     except PaymentProviderNotConfigured as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+
+    if settings.environment == "production" and provider.mode == "sandbox":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sandbox checkout is not available in production.",
+        )
+    return provider
 
 
 def _require_sandbox_provider() -> SandboxPaymentProvider:
@@ -92,12 +93,12 @@ def _checkout_response(
     response_model=PaymentCheckoutRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_sandbox_checkout(
+def create_checkout(
     data: PaymentCheckoutCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Customer")),
 ):
-    """Create a simulated checkout using the server-calculated reservation total."""
+    """Create a provider checkout using the server-calculated reservation total."""
     provider = _get_checkout_provider()
 
     if current_user.customer is None:
