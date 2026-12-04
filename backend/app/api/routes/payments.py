@@ -435,25 +435,37 @@ async def receive_payment_webhook(
         db.commit()
         raise HTTPException(status_code=http_status, detail=reason)
 
-    payment = db.scalar(
-        select(Payment)
-        .where(Payment.id == event.payment_id)
-        .with_for_update()
+    # Follow the same lock order as checkout and sandbox completion:
+    # reservation first, then payment. Read the reservation ID without a lock,
+    # lock the reservation, then lock and revalidate the payment relationship.
+    reservation_id = db.scalar(
+        select(Payment.reservation_id).where(Payment.id == event.payment_id)
     )
-    if payment is None:
+    if reservation_id is None:
         reject_event("Payment referenced by webhook was not found.", 404)
-    if payment.payment_provider.lower() != provider_name.lower():
-        reject_event("Webhook provider does not match the payment.")
-    if payment.amount != event.amount or payment.currency.upper() != event.currency:
-        reject_event("Webhook amount or currency does not match the payment.")
 
     reservation = db.scalar(
         select(Reservation)
-        .where(Reservation.id == payment.reservation_id)
+        .where(Reservation.id == reservation_id)
         .with_for_update()
     )
     if reservation is None:
         reject_event("Reservation referenced by payment was not found.", 404)
+
+    payment = db.scalar(
+        select(Payment)
+        .where(
+            Payment.id == event.payment_id,
+            Payment.reservation_id == reservation.id,
+        )
+        .with_for_update()
+    )
+    if payment is None:
+        reject_event("Payment relationship changed while processing the webhook.", 409)
+    if payment.payment_provider.lower() != provider_name:
+        reject_event("Webhook provider does not match the payment.")
+    if payment.amount != event.amount or payment.currency.upper() != event.currency:
+        reject_event("Webhook amount or currency does not match the payment.")
 
     if payment.payment_status == event.payment_status:
         if (
