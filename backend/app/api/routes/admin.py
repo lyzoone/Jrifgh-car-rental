@@ -1,15 +1,14 @@
-from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
 from app.models import Customer, User
-from app.schemas.customer import CustomerRead
-
-import uuid
-
-from fastapi import HTTPException
+from app.schemas.customer import CustomerRead, CustomerUpdate
 
 
 router = APIRouter(
@@ -42,10 +41,9 @@ def get_all_customers(
     """Return all registered customer profiles."""
 
     statement = select(Customer).order_by(Customer.created_at.desc())
-
     customers = db.scalars(statement).all()
-
     return customers
+
 
 @router.get(
     "/customers/{customer_id}",
@@ -60,11 +58,90 @@ def get_customer_by_id(
     """Return one customer by their ID."""
 
     customer = db.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer not found.",
+        )
+    return customer
 
+
+@router.patch(
+    "/customers/{customer_id}",
+    response_model=CustomerRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_customer(
+    customer_id: uuid.UUID,
+    data: CustomerUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update an existing customer profile."""
+
+    customer = db.get(Customer, customer_id)
     if customer is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Customer not found.",
         )
 
+    updates = data.model_dump(exclude_unset=True)
+    required_fields = {"first_name", "last_name", "email", "phone"}
+
+    for field in required_fields:
+        if field in updates and updates[field] is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} cannot be null.",
+            )
+
+    if not updates:
+        return customer
+
+    if "email" in updates:
+        email = str(updates["email"]).strip().lower()
+
+        existing_customer = db.scalar(
+            select(Customer.id).where(
+                func.lower(Customer.email) == email,
+                Customer.id != customer.id,
+            )
+        )
+
+        user_statement = select(User.id).where(
+            func.lower(User.email) == email
+        )
+
+        if customer.user is not None:
+            user_statement = user_statement.where(
+                User.id != customer.user.id
+            )
+
+        existing_user = db.scalar(user_statement)
+
+        if existing_customer is not None or existing_user is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists.",
+            )
+
+        updates["email"] = email
+
+    for field, value in updates.items():
+        setattr(customer, field, value)
+
+    if "email" in updates and customer.user is not None:
+        customer.user.email = updates["email"]
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Customer update could not be completed. The email may already be in use.",
+        )
+
+    db.refresh(customer)
     return customer
