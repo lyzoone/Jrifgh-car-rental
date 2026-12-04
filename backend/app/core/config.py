@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     app_name: str = "JRIFGH Car Rental API"
     environment: Literal["development", "testing", "production"] = "development"
 
+    # Payment processing remains in sandbox until a merchant provider is approved.
+    payment_mode: Literal["sandbox", "live"] = "sandbox"
+
     # Database configuration
     database_url: SecretStr | None = None
 
