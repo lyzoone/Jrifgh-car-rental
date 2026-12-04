@@ -177,3 +177,71 @@ def test_webhook_amount_mismatch_is_rejected_and_audited(
     )
     assert event.processing_status == "Rejected"
     assert "amount or currency" in event.failure_reason
+
+
+def test_same_event_id_with_modified_payload_is_rejected(
+    client, db_session, payment_setup, monkeypatch
+):
+    enable_live_webhooks(monkeypatch)
+    payment = make_pending_payment(db_session, payment_setup)
+    original_body, original_signature = signed_event(payment)
+    modified_body, modified_signature = signed_event(payment, amount="499.00")
+
+    first = client.post(
+        "/api/v1/payments/webhooks/charipay",
+        content=original_body,
+        headers={"x-webhook-signature": original_signature},
+    )
+    second = client.post(
+        "/api/v1/payments/webhooks/charipay",
+        content=modified_body,
+        headers={"x-webhook-signature": modified_signature},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 409
+    assert "different payload" in second.json()["detail"]
+    db_session.refresh(payment)
+    assert payment.payment_status == "Paid"
+    events = db_session.scalars(
+        select(PaymentWebhookEvent).where(
+            PaymentWebhookEvent.payment_provider == "charipay",
+            PaymentWebhookEvent.event_id == "evt_charipay_001",
+        )
+    ).all()
+    assert len(events) == 1
+    assert events[0].payload_sha256 == hashlib.sha256(original_body).hexdigest()
+
+
+def test_rejected_webhook_event_cannot_be_replayed(
+    client, db_session, payment_setup, monkeypatch
+):
+    enable_live_webhooks(monkeypatch)
+    payment = make_pending_payment(db_session, payment_setup)
+    body, signature = signed_event(payment, amount="1.00")
+    headers = {"x-webhook-signature": signature}
+
+    first = client.post(
+        "/api/v1/payments/webhooks/charipay",
+        content=body,
+        headers=headers,
+    )
+    replay = client.post(
+        "/api/v1/payments/webhooks/charipay",
+        content=body,
+        headers=headers,
+    )
+
+    assert first.status_code == 400
+    assert replay.status_code == 409
+    assert "amount or currency" in replay.json()["detail"]
+    db_session.refresh(payment)
+    assert payment.payment_status == "Pending"
+    events = db_session.scalars(
+        select(PaymentWebhookEvent).where(
+            PaymentWebhookEvent.payment_provider == "charipay",
+            PaymentWebhookEvent.event_id == "evt_charipay_001",
+        )
+    ).all()
+    assert len(events) == 1
+    assert events[0].processing_status == "Rejected"
