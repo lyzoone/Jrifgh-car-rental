@@ -117,18 +117,6 @@ def get_dashboard_summary(
     )
 
 
-@router.get("/test")
-def admin_test(
-    current_user: User = Depends(require_role("Admin")),
-):
-    """Test that only Admin users can access this endpoint."""
-
-    return {
-        "message": "Admin access granted.",
-        "role": current_user.role,
-    }
-
-
 @router.get(
     "/customers",
     response_model=list[CustomerRead],
