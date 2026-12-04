@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -68,7 +70,7 @@ def get_my_payment_history(
     status_code=status.HTTP_200_OK,
 )
 def get_my_payment_by_id(
-    payment_id: str,
+    payment_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Customer")),
 ):
