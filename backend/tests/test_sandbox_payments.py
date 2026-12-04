@@ -348,3 +348,57 @@ def test_admin_cannot_start_customer_checkout(
     response = start_checkout(client, payment_setup["reservation"])
 
     assert response.status_code == 403
+
+
+
+def test_customer_can_retry_checkout_after_failed_sandbox_payment(
+    client, payment_setup, db_session
+):
+    authenticate(client, payment_setup["user"])
+    first_checkout = start_checkout(client, payment_setup["reservation"])
+    first_payment_id = first_checkout.json()["payment_id"]
+
+    failed = client.post(
+        f"/api/v1/payments/{first_payment_id}/sandbox/complete",
+        json={"outcome": "failure"},
+    )
+    retry_checkout = start_checkout(client, payment_setup["reservation"])
+
+    assert failed.status_code == 200
+    assert failed.json()["payment_status"] == "Failed"
+    assert retry_checkout.status_code == 201
+    assert retry_checkout.json()["payment_id"] != first_payment_id
+    assert retry_checkout.json()["payment_status"] == "Pending"
+
+    payments = db_session.scalars(
+        select(Payment)
+        .where(Payment.reservation_id == payment_setup["reservation"].id)
+        .order_by(Payment.created_at, Payment.id)
+    ).all()
+    assert len(payments) == 2
+    assert [payment.payment_status for payment in payments] == ["Failed", "Pending"]
+
+
+def test_customer_cannot_create_another_checkout_after_successful_payment(
+    client, payment_setup, db_session
+):
+    authenticate(client, payment_setup["user"])
+    checkout = start_checkout(client, payment_setup["reservation"])
+    payment_id = checkout.json()["payment_id"]
+
+    completed = client.post(
+        f"/api/v1/payments/{payment_id}/sandbox/complete",
+        json={"outcome": "success"},
+    )
+    second_checkout = start_checkout(client, payment_setup["reservation"])
+
+    assert completed.status_code == 200
+    assert completed.json()["payment_status"] == "Paid"
+    assert second_checkout.status_code == 409
+
+    payments = db_session.scalars(
+        select(Payment).where(
+            Payment.reservation_id == payment_setup["reservation"].id
+        )
+    ).all()
+    assert len(payments) == 1
