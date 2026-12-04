@@ -6,9 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.db.session import engine, get_db
 from app.core.security import create_access_token
-from app.db.session import engine
 from app.main import app
 from app.models import Customer, Location, Payment, Reservation, User, Vehicle
 
@@ -66,6 +65,11 @@ def payment_setup(db_session):
         password_hash="test-password-hash",
         role="Customer",
     )
+    admin = User(
+        email=f"admin-{uuid.uuid4().hex}@example.com",
+        password_hash="test-password-hash",
+        role="Admin",
+    )
     vehicle = Vehicle(
         name="Payment Test Car",
         brand="Dacia",
@@ -88,7 +92,7 @@ def payment_setup(db_session):
         return_available=True,
         is_active=True,
     )
-    db_session.add_all([customer, user, other_customer, other_user, vehicle, location])
+    db_session.add_all([customer, user, other_customer, other_user, admin, vehicle, location])
     db_session.flush()
 
     def create_reservation(owner):
@@ -141,11 +145,7 @@ def payment_setup(db_session):
 
     return {
         "user": user,
-        "admin": User(
-            email=f"admin-{uuid.uuid4().hex}@example.com",
-            password_hash="test-password-hash",
-            role="Admin",
-        ),
+        "admin": admin,
         "own_payment": own_payment,
         "other_payment": other_payment,
     }
