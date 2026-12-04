@@ -62,11 +62,14 @@ class SandboxPaymentComplete(BaseModel):
 
 
 class PaymentCheckoutRead(BaseModel):
+    """Provider-neutral response returned when a checkout is prepared."""
+
     payment_id: UUID
     reservation_id: UUID
     amount: Decimal
     currency: str
-    payment_provider: Literal["Sandbox"]
+    payment_provider: str
     payment_status: Literal["Pending"]
-    mode: Literal["sandbox"]
-    sandbox_completion_path: str
+    mode: Literal["sandbox", "live"]
+    checkout_url: str | None = None
+    sandbox_completion_path: str | None = None
