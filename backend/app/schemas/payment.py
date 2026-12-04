@@ -47,3 +47,26 @@ class PaymentRead(BaseModel):
     paid_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class PaymentCheckoutCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reservation_id: UUID
+
+
+class SandboxPaymentComplete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["success", "failure"]
+
+
+class PaymentCheckoutRead(BaseModel):
+    payment_id: UUID
+    reservation_id: UUID
+    amount: Decimal
+    currency: str
+    payment_provider: Literal["Sandbox"]
+    payment_status: Literal["Pending"]
+    mode: Literal["sandbox"]
+    sandbox_completion_path: str
