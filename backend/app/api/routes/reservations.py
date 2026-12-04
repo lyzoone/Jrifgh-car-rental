@@ -1,6 +1,6 @@
 import math
 import secrets
-from datetime import timezone
+from datetime import timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
@@ -13,7 +13,9 @@ from app.api.deps import require_role
 from app.db.session import get_db
 from app.models import (
     Location,
+    PricingRule,
     Reservation,
+    ReservationPricingRule,
     ReservationStatusHistory,
     User,
     Vehicle,
@@ -31,6 +33,85 @@ def _get_customer_user(current_user: User) -> User:
             detail="Customer profile not found.",
         )
     return current_user
+
+
+def _calculate_pricing(
+    db: Session,
+    reservation: Reservation,
+) -> None:
+    """Apply matching active pricing rules and snapshot each applied adjustment."""
+    money = Decimal("0.01")
+    occupied_start = reservation.pickup_datetime.date()
+    occupied_end = (
+        reservation.return_datetime - timedelta(microseconds=1)
+    ).date()
+
+    rules = db.scalars(
+        select(PricingRule)
+        .where(PricingRule.is_active.is_(True))
+        .order_by(PricingRule.created_at, PricingRule.id)
+    ).all()
+
+    discount_total = Decimal("0.00")
+    additional_total = Decimal("0.00")
+
+    for rule in rules:
+        if rule.start_date is not None and occupied_end < rule.start_date:
+            continue
+        if rule.end_date is not None and occupied_start > rule.end_date:
+            continue
+        if (
+            rule.minimum_rental_days is not None
+            and reservation.rental_days < rule.minimum_rental_days
+        ):
+            continue
+        if (
+            rule.maximum_rental_days is not None
+            and reservation.rental_days > rule.maximum_rental_days
+        ):
+            continue
+
+        if rule.adjustment_type == "Percentage":
+            calculated = (
+                reservation.base_amount * rule.adjustment_value / Decimal("100")
+            )
+        else:
+            calculated = rule.adjustment_value
+
+        calculated = calculated.quantize(money, rounding=ROUND_HALF_UP)
+        if calculated <= 0:
+            continue
+
+        if rule.rule_type == "Duration Discount":
+            remaining_discount = max(
+                Decimal("0.00"),
+                reservation.base_amount - discount_total,
+            )
+            applied = min(calculated, remaining_discount)
+            if applied <= 0:
+                continue
+            discount_total += applied
+        else:
+            applied = calculated
+            additional_total += applied
+
+        db.add(
+            ReservationPricingRule(
+                reservation_id=reservation.id,
+                pricing_rule_id=rule.id,
+                applied_value=applied,
+                adjustment_type=rule.adjustment_type,
+                rule_name_snapshot=rule.name,
+            )
+        )
+
+    reservation.discount_amount = discount_total.quantize(money)
+    reservation.additional_charges = additional_total.quantize(money)
+    reservation.total_price = (
+        reservation.base_amount
+        - reservation.discount_amount
+        + reservation.additional_charges
+    ).quantize(money, rounding=ROUND_HALF_UP)
 
 
 @router.post(
@@ -132,6 +213,7 @@ def create_reservation(
 
     try:
         db.flush()
+        _calculate_pricing(db, reservation)
         db.add(
             ReservationStatusHistory(
                 reservation_id=reservation.id,
