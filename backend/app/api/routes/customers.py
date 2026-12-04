@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, User
+from app.models import Customer, Payment, Reservation, User
 from app.schemas.customer import CustomerRead, CustomerUpdate
+from app.schemas.payment import PaymentRead
 
 
 router = APIRouter(
@@ -32,6 +33,69 @@ def get_my_customer_profile(
         )
 
     return current_user.customer
+
+
+@router.get(
+    "/me/payments",
+    response_model=list[PaymentRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_my_payment_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Customer")),
+):
+    """Return payment records linked only to the authenticated customer's reservations."""
+
+    customer = current_user.customer
+    if customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer profile not found.",
+        )
+
+    statement = (
+        select(Payment)
+        .join(Reservation, Payment.reservation_id == Reservation.id)
+        .where(Reservation.customer_id == customer.id)
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
+    )
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/me/payments/{payment_id}",
+    response_model=PaymentRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_my_payment_by_id(
+    payment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Customer")),
+):
+    """Return one payment only when it belongs to this customer's reservation."""
+
+    customer = current_user.customer
+    if customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer profile not found.",
+        )
+
+    statement = (
+        select(Payment)
+        .join(Reservation, Payment.reservation_id == Reservation.id)
+        .where(
+            Payment.id == payment_id,
+            Reservation.customer_id == customer.id,
+        )
+    )
+    payment = db.scalar(statement)
+    if payment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found.",
+        )
+    return payment
 
 
 @router.patch(
