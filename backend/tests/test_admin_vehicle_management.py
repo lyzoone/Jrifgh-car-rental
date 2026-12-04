@@ -202,3 +202,50 @@ def test_unauthenticated_request_cannot_create_vehicle(client):
     )
 
     assert response.status_code == 401
+
+
+def test_admin_can_list_vehicles(admin_client, vehicle):
+    response = admin_client.get("/api/v1/admin/vehicles")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["id"] == str(vehicle.id)
+    assert response.json()[0]["name"] == "Dacia Logan"
+
+
+def test_admin_can_view_vehicle_details(admin_client, vehicle):
+    response = admin_client.get(f"/api/v1/admin/vehicles/{vehicle.id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(vehicle.id)
+    assert response.json()["name"] == "Dacia Logan"
+    assert response.json()["daily_rate"] == "250.00"
+
+
+def test_viewing_missing_vehicle_returns_404(admin_client):
+    response = admin_client.get(f"/api/v1/admin/vehicles/{uuid.uuid4()}")
+
+    assert response.status_code == 404
+
+
+def test_customer_role_cannot_list_vehicles(client, db_session):
+    customer_user = User(
+        email=f"customer-{uuid.uuid4().hex}@example.com",
+        password_hash="test-password-hash",
+        role="Customer",
+    )
+    db_session.add(customer_user)
+    db_session.flush()
+
+    token = create_access_token(subject=str(customer_user.id))
+    client.cookies.set("access_token", token)
+    response = client.get("/api/v1/admin/vehicles")
+
+    assert response.status_code == 403
+
+
+def test_unauthenticated_request_cannot_list_vehicles(client):
+    response = client.get("/api/v1/admin/vehicles")
+
+    assert response.status_code == 401
+
