@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, User, Vehicle
+from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
@@ -18,7 +18,7 @@ from app.schemas.pricing_rule import (
     PricingRuleRead,
     PricingRuleUpdate,
 )
-from app.schemas.reservation import ReservationRead
+from app.schemas.reservation import ReservationRead, ReservationStatusHistoryRead, ReservationStatusUpdate
 from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
 
 
@@ -319,6 +319,102 @@ def get_reservation_by_id(
             detail="Reservation not found.",
         )
     return reservation
+
+
+@router.patch(
+    "/reservations/{reservation_id}/status",
+    response_model=ReservationRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_reservation_status(
+    reservation_id: uuid.UUID,
+    data: ReservationStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Change a reservation's status and record who made the change."""
+
+    reservation = db.scalar(
+        select(Reservation)
+        .where(Reservation.id == reservation_id)
+        .with_for_update()
+    )
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reservation not found.",
+        )
+
+    current_status = reservation.reservation_status
+    target_status = data.reservation_status
+    allowed_transitions = {
+        "Pending": {"Confirmed", "Cancelled"},
+        "Confirmed": {"Cancelled", "Completed"},
+        "Cancelled": set(),
+        "Completed": set(),
+    }
+
+    if target_status == current_status:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The reservation already has this status.",
+        )
+
+    if target_status not in allowed_transitions[current_status]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot change a reservation from {current_status} to {target_status}.",
+        )
+
+    reservation.reservation_status = target_status
+    db.add(
+        ReservationStatusHistory(
+            reservation_id=reservation.id,
+            old_status=current_status,
+            new_status=target_status,
+            changed_by_user_id=current_user.id,
+            change_reason=data.change_reason,
+        )
+    )
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The status change conflicts with another confirmed reservation or a database constraint.",
+        )
+
+    db.refresh(reservation)
+    return reservation
+
+
+@router.get(
+    "/reservations/{reservation_id}/status-history",
+    response_model=list[ReservationStatusHistoryRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_reservation_status_history(
+    reservation_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return the complete status history for a reservation."""
+
+    reservation = db.get(Reservation, reservation_id)
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reservation not found.",
+        )
+
+    statement = (
+        select(ReservationStatusHistory)
+        .where(ReservationStatusHistory.reservation_id == reservation_id)
+        .order_by(ReservationStatusHistory.created_at, ReservationStatusHistory.id)
+    )
+    return db.scalars(statement).all()
 
 
 @router.get(
