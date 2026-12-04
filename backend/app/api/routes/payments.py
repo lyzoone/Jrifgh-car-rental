@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -11,6 +10,11 @@ from app.api.deps import require_role
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.models import Payment, Reservation, ReservationStatusHistory, User
+from app.services.payment_providers import (
+    PaymentProvider,
+    PaymentProviderNotConfigured,
+    get_payment_provider,
+)
 from app.schemas.payment import (
     PaymentCheckoutCreate,
     PaymentCheckoutRead,
@@ -22,27 +26,57 @@ from app.schemas.payment import (
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
 
-def _require_sandbox_mode() -> None:
-    """Keep simulated payment endpoints unavailable in production."""
-    if get_settings().environment == "production":
+def _get_checkout_provider() -> PaymentProvider:
+    """Resolve checkout mode and fail closed when no live adapter exists."""
+    settings = get_settings()
+    if settings.environment == "production":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sandbox checkout is not available in production.",
+        )
+
+    try:
+        return get_payment_provider(settings)
+    except PaymentProviderNotConfigured as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+def _require_sandbox_provider() -> PaymentProvider:
+    """Only allow simulated completion while sandbox mode is explicitly selected."""
+    settings = get_settings()
+    if (
+        settings.environment == "production"
+        or getattr(settings, "payment_mode", "sandbox") != "sandbox"
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Sandbox payment endpoints are not available.",
         )
+    return get_payment_provider(settings)
 
 
-def _checkout_response(payment: Payment) -> PaymentCheckoutRead:
+def _checkout_response(
+    payment: Payment, provider: PaymentProvider
+) -> PaymentCheckoutRead:
+    session = provider.create_checkout_session(
+        payment_id=payment.id,
+        reservation_id=payment.reservation_id,
+        amount=payment.amount,
+        currency=payment.currency,
+    )
     return PaymentCheckoutRead(
         payment_id=payment.id,
         reservation_id=payment.reservation_id,
         amount=payment.amount,
         currency=payment.currency,
-        payment_provider="Sandbox",
+        payment_provider=session.payment_provider,
         payment_status="Pending",
-        mode="sandbox",
-        sandbox_completion_path=(
-            f"/api/v1/payments/{payment.id}/sandbox/complete"
-        ),
+        mode=session.mode,
+        checkout_url=session.checkout_url,
+        sandbox_completion_path=session.sandbox_completion_path,
     )
 
 
@@ -57,7 +91,7 @@ def create_sandbox_checkout(
     current_user: User = Depends(require_role("Customer")),
 ):
     """Create a simulated checkout using the server-calculated reservation total."""
-    _require_sandbox_mode()
+    provider = _get_checkout_provider()
 
     if current_user.customer is None:
         raise HTTPException(
@@ -116,7 +150,7 @@ def create_sandbox_checkout(
         None,
     )
     if pending_sandbox is not None:
-        return _checkout_response(pending_sandbox)
+        return _checkout_response(pending_sandbox, provider)
 
     if any(
         payment.payment_status == "Pending"
@@ -148,7 +182,7 @@ def create_sandbox_checkout(
         )
 
     db.refresh(payment)
-    return _checkout_response(payment)
+    return _checkout_response(payment, provider)
 
 
 @router.post(
@@ -163,7 +197,7 @@ def complete_sandbox_payment(
     current_user: User = Depends(require_role("Customer")),
 ):
     """Simulate a provider result; this endpoint never processes real money."""
-    _require_sandbox_mode()
+    provider = _require_sandbox_provider()
 
     if current_user.customer is None:
         raise HTTPException(
@@ -209,8 +243,8 @@ def complete_sandbox_payment(
             detail="Payment not found.",
         )
 
-    expected_status = "Paid" if data.outcome == "success" else "Failed"
-    if payment.payment_status == expected_status:
+    provider_result = provider.simulate_payment_result(data.outcome)
+    if payment.payment_status == provider_result.payment_status:
         return payment
 
     if payment.payment_status != "Pending":
@@ -219,8 +253,8 @@ def complete_sandbox_payment(
             detail="This payment has already reached a different final status.",
         )
 
-    if data.outcome == "failure":
-        payment.payment_status = "Failed"
+    if provider_result.payment_status == "Failed":
+        payment.payment_status = provider_result.payment_status
         try:
             db.commit()
         except IntegrityError:
@@ -239,8 +273,8 @@ def complete_sandbox_payment(
         )
 
     old_status = reservation.reservation_status
-    payment.payment_status = "Paid"
-    payment.transaction_reference = f"sandbox_{uuid.uuid4().hex}"
+    payment.payment_status = provider_result.payment_status
+    payment.transaction_reference = provider_result.transaction_reference
     payment.paid_at = datetime.now(timezone.utc)
     reservation.reservation_status = "Confirmed"
     db.add(
