@@ -13,7 +13,9 @@ from app.main import app
 from app.models import (
     Customer,
     Location,
+    PricingRule,
     Reservation,
+    ReservationPricingRule,
     ReservationStatusHistory,
     User,
     Vehicle,
@@ -398,3 +400,183 @@ def test_customer_cannot_cancel_another_customers_reservation(
     )
 
     assert response.status_code == 404
+
+
+
+def _add_pricing_rule(
+    db_session,
+    *,
+    name,
+    rule_type,
+    adjustment_type,
+    adjustment_value,
+    start_date=None,
+    end_date=None,
+    minimum_rental_days=None,
+    maximum_rental_days=None,
+    is_active=True,
+):
+    rule = PricingRule(
+        name=name,
+        rule_type=rule_type,
+        adjustment_type=adjustment_type,
+        adjustment_value=Decimal(adjustment_value),
+        start_date=start_date,
+        end_date=end_date,
+        minimum_rental_days=minimum_rental_days,
+        maximum_rental_days=maximum_rental_days,
+        is_active=is_active,
+    )
+    db_session.add(rule)
+    db_session.flush()
+    return rule
+
+
+def test_seasonal_percentage_rule_adds_to_reservation_price(
+    customer_client, booking_setup, db_session
+):
+    rule = _add_pricing_rule(
+        db_session,
+        name="Peak Season",
+        rule_type="Seasonal",
+        adjustment_type="Percentage",
+        adjustment_value="10.00",
+        start_date=datetime(2030, 5, 10).date(),
+        end_date=datetime(2030, 5, 10).date(),
+    )
+
+    response = customer_client.post(
+        "/api/v1/reservations",
+        json=reservation_payload(booking_setup),
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["base_amount"] == "250.00"
+    assert data["additional_charges"] == "25.00"
+    assert data["discount_amount"] == "0.00"
+    assert data["total_price"] == "275.00"
+
+    applied = db_session.scalar(
+        select(ReservationPricingRule).where(
+            ReservationPricingRule.pricing_rule_id == rule.id
+        )
+    )
+    assert applied is not None
+    assert applied.applied_value == Decimal("25.00")
+    assert applied.rule_name_snapshot == "Peak Season"
+
+
+def test_duration_discount_fixed_amount_reduces_reservation_price(
+    customer_client, booking_setup, db_session
+):
+    _add_pricing_rule(
+        db_session,
+        name="Long Rental Discount",
+        rule_type="Duration Discount",
+        adjustment_type="Fixed Amount",
+        adjustment_value="30.00",
+        minimum_rental_days=1,
+    )
+
+    response = customer_client.post(
+        "/api/v1/reservations",
+        json=reservation_payload(booking_setup),
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["discount_amount"] == "30.00"
+    assert data["additional_charges"] == "0.00"
+    assert data["total_price"] == "220.00"
+
+
+def test_duration_discount_cannot_exceed_base_price(
+    customer_client, booking_setup, db_session
+):
+    _add_pricing_rule(
+        db_session,
+        name="Large Fixed Discount",
+        rule_type="Duration Discount",
+        adjustment_type="Fixed Amount",
+        adjustment_value="500.00",
+    )
+    _add_pricing_rule(
+        db_session,
+        name="Second Discount",
+        rule_type="Duration Discount",
+        adjustment_type="Fixed Amount",
+        adjustment_value="100.00",
+    )
+
+    response = customer_client.post(
+        "/api/v1/reservations",
+        json=reservation_payload(booking_setup),
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["discount_amount"] == data["base_amount"]
+    assert data["total_price"] == "0.00"
+
+
+def test_inactive_or_nonmatching_pricing_rules_are_ignored(
+    customer_client, booking_setup, db_session
+):
+    _add_pricing_rule(
+        db_session,
+        name="Inactive Charge",
+        rule_type="Additional Charge",
+        adjustment_type="Fixed Amount",
+        adjustment_value="50.00",
+        is_active=False,
+    )
+    _add_pricing_rule(
+        db_session,
+        name="Future Charge",
+        rule_type="Additional Charge",
+        adjustment_type="Fixed Amount",
+        adjustment_value="75.00",
+        start_date=datetime(2031, 1, 1).date(),
+    )
+    _add_pricing_rule(
+        db_session,
+        name="Minimum Rental Not Met",
+        rule_type="Duration Discount",
+        adjustment_type="Fixed Amount",
+        adjustment_value="20.00",
+        minimum_rental_days=3,
+    )
+
+    response = customer_client.post(
+        "/api/v1/reservations",
+        json=reservation_payload(booking_setup),
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["discount_amount"] == "0.00"
+    assert data["additional_charges"] == "0.00"
+    assert data["total_price"] == data["base_amount"]
+
+
+def test_additional_charge_fixed_amount_is_applied_once(
+    customer_client, booking_setup, db_session
+):
+    _add_pricing_rule(
+        db_session,
+        name="Airport Delivery",
+        rule_type="Additional Charge",
+        adjustment_type="Fixed Amount",
+        adjustment_value="40.00",
+    )
+
+    response = customer_client.post(
+        "/api/v1/reservations",
+        json=reservation_payload(booking_setup),
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["additional_charges"] == "40.00"
+    assert data["total_price"] == "290.00"
