@@ -44,10 +44,6 @@ class PaymentProvider(Protocol):
     ) -> CheckoutSession:
         ...
 
-    def simulate_payment_result(
-        self, outcome: PaymentOutcome
-    ) -> ProviderPaymentResult:
-        ...
 
 
 class PaymentProviderNotConfigured(RuntimeError):
