@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.vehicle_photo import VehiclePhotoRead
+
 
 AvailabilityStatus = Literal["Available", "Rented", "Maintenance"]
 
@@ -63,3 +65,4 @@ class VehicleRead(BaseModel):
     availability_status: AvailabilityStatus
     created_at: datetime
     updated_at: datetime
+    photos: list[VehiclePhotoRead] = Field(default_factory=list)
