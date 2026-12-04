@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Payment, PricingRule, Reservation, User, Vehicle
+from app.models import Customer, Location, Payment, PricingRule, Reservation, User, Vehicle
 from app.schemas.customer import CustomerRead, CustomerUpdate
+from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
 from app.schemas.pricing_rule import (
     PricingRuleCreate,
@@ -369,6 +370,152 @@ def update_pricing_rule(
 
     db.refresh(pricing_rule)
     return pricing_rule
+
+
+@router.get(
+    "/locations",
+    response_model=list[LocationRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_locations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all rental pickup and return locations."""
+
+    statement = select(Location).order_by(Location.created_at.desc())
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/locations/{location_id}",
+    response_model=LocationRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_location_by_id(
+    location_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one rental location by its ID."""
+
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Location not found.",
+        )
+    return location
+
+
+@router.post(
+    "/locations",
+    response_model=LocationRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_location(
+    data: LocationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Create an airport, office, or other rental location."""
+
+    location = Location(**data.model_dump())
+    db.add(location)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Location could not be created.",
+        )
+
+    db.refresh(location)
+    return location
+
+
+@router.patch(
+    "/locations/{location_id}",
+    response_model=LocationRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_location(
+    location_id: uuid.UUID,
+    data: LocationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update location details or activate/deactivate a location."""
+
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Location not found.",
+        )
+
+    updates = data.model_dump(exclude_unset=True)
+    required_fields = {
+        "name",
+        "location_type",
+        "address",
+        "city",
+        "country",
+        "pickup_available",
+        "return_available",
+        "is_active",
+    }
+
+    for field in required_fields:
+        if field in updates and updates[field] is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} cannot be null.",
+            )
+
+    if not updates:
+        return location
+
+    merged_values = {
+        "name": location.name,
+        "location_type": location.location_type,
+        "address": location.address,
+        "city": location.city,
+        "country": location.country,
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+        "pickup_available": location.pickup_available,
+        "return_available": location.return_available,
+        "meeting_instructions": location.meeting_instructions,
+        "operating_hours": location.operating_hours,
+        "is_active": location.is_active,
+    }
+    merged_values.update(updates)
+
+    try:
+        LocationCreate.model_validate(merged_values)
+    except ValidationError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The updated location contains invalid field values.",
+        )
+
+    for field, value in updates.items():
+        setattr(location, field, value)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Location update could not be completed.",
+        )
+
+    db.refresh(location)
+    return location
 
 @router.post(
     "/vehicles",
