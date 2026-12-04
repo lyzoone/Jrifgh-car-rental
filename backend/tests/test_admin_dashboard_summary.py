@@ -139,7 +139,7 @@ def dashboard_records(db_session):
     return reservation
 
 
-def test_admin_can_view_dashboard_summary(admin_client, dashboard_records):
+def test_admin_can_view_dashboard_summary(admin_client, dashboard_records, db_session):
     response = admin_client.get("/api/v1/admin/dashboard/summary")
 
     assert response.status_code == 200
@@ -155,7 +155,21 @@ def test_admin_can_view_dashboard_summary(admin_client, dashboard_records):
         item["amount"] for item in data["revenue_by_currency"]
         if item["currency"] == "MAD"
     )
-    assert Decimal(mad_revenue) >= Decimal("375.00")
+    collected_mad = db_session.scalar(
+        select(func.sum(Payment.amount)).where(
+            Payment.currency == "MAD",
+            Payment.payment_status.in_(
+                ["Paid", "Partially Paid", "Partially Refunded", "Refunded"]
+            ),
+        )
+    ) or Decimal("0.00")
+    refunded_mad = db_session.scalar(
+        select(func.sum(Refund.amount)).where(
+            Refund.currency == "MAD",
+            Refund.refund_status == "Succeeded",
+        )
+    ) or Decimal("0.00")
+    assert Decimal(mad_revenue) == collected_mad - refunded_mad
     assert 1 <= len(data["recent_reservations"]) <= 5
 
 
