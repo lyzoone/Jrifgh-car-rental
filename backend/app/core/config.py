@@ -17,6 +17,7 @@ class Settings(BaseSettings):
 
     # Payment processing remains in sandbox until a merchant provider is approved.
     payment_mode: Literal["sandbox", "live"] = "sandbox"
+    payment_webhook_secret: SecretStr | None = None
 
     # Database configuration
     database_url: SecretStr | None = None
