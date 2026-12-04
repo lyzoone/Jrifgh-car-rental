@@ -379,7 +379,7 @@ async def receive_payment_webhook(
             detail=str(exc),
         ) from exc
 
-    provider_name = provider.replace("-", " ").title()
+    provider_name = provider.lower()
     existing_event = db.scalar(
         select(PaymentWebhookEvent)
         .where(
