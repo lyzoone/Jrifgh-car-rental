@@ -370,13 +370,17 @@ def test_customer_can_retry_checkout_after_failed_sandbox_payment(
     assert retry_checkout.json()["payment_id"] != first_payment_id
     assert retry_checkout.json()["payment_status"] == "Pending"
 
+    first_payment = db_session.get(Payment, first_payment_id)
+    retry_payment = db_session.get(Payment, retry_checkout.json()["payment_id"])
     payments = db_session.scalars(
-        select(Payment)
-        .where(Payment.reservation_id == payment_setup["reservation"].id)
-        .order_by(Payment.created_at, Payment.id)
+        select(Payment).where(
+            Payment.reservation_id == payment_setup["reservation"].id
+        )
     ).all()
+
     assert len(payments) == 2
-    assert [payment.payment_status for payment in payments] == ["Failed", "Pending"]
+    assert first_payment.payment_status == "Failed"
+    assert retry_payment.payment_status == "Pending"
 
 
 def test_customer_cannot_create_another_checkout_after_successful_payment(
