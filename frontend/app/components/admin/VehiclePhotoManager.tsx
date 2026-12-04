@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type VehiclePhoto = {
+  id: string;
+  vehicle_id: string;
+  image_url: string;
+  alt_text: string | null;
+  display_order: number;
+  is_primary: boolean;
+};
+
+type Props = { vehicleId: string };
+
+const panelStyle = {
+  background: "#fff",
+  border: "1px solid #e3e9eb",
+  borderRadius: "5px",
+  padding: "22px",
+} as const;
+
+const fieldStyle = {
+  width: "100%",
+  border: "1px solid #dfe7e9",
+  borderRadius: "3px",
+  padding: "10px 11px",
+  color: "#34454d",
+  fontSize: "12px",
+  background: "#fff",
+} as const;
+
+const actionStyle = {
+  border: "1px solid #dfe7e9",
+  borderRadius: "3px",
+  padding: "9px 11px",
+  background: "#fff",
+  color: "#34454d",
+  fontSize: "10px",
+  fontWeight: 800,
+  cursor: "pointer",
+} as const;
+
+async function apiRequest(path: string, init?: RequestInit) {
+  const response = await fetch(path, {
+    ...init,
+    credentials: "same-origin",
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message =
+      typeof body?.detail === "string"
+        ? body.detail
+        : `Request failed (${response.status}).`;
+    throw new Error(message);
+  }
+
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+export default function VehiclePhotoManager({ vehicleId }: Props) {
+  const [photos, setPhotos] = useState<VehiclePhoto[]>([]);
+  const [imageUrl, setImageUrl] = useState("");
+  const [altText, setAltText] = useState("");
+  const [displayOrder, setDisplayOrder] = useState("0");
+  const [makePrimary, setMakePrimary] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadPhotos = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await apiRequest(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos`,
+      );
+      setPhotos(result as VehiclePhoto[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load vehicle photos.");
+    } finally {
+      setLoading(false);
+    }
+  }, [vehicleId]);
+
+  useEffect(() => {
+    void loadPhotos();
+  }, [loadPhotos]);
+
+  async function addPhoto(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            vehicle_id: vehicleId,
+            image_url: imageUrl.trim(),
+            alt_text: altText.trim() || null,
+            display_order: Number(displayOrder),
+            is_primary: makePrimary,
+          }),
+        },
+      );
+      setImageUrl("");
+      setAltText("");
+      setDisplayOrder("0");
+      setMakePrimary(false);
+      setNotice("Photo added.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add photo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setPrimary(photoId: string) {
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photoId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_primary: true }),
+      });
+      setNotice("Primary photo updated.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update primary photo.");
+    }
+  }
+
+  async function deletePhoto(photoId: string) {
+    if (!window.confirm("Delete this vehicle photo?")) return;
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photoId)}`, {
+        method: "DELETE",
+      });
+      setNotice("Photo deleted.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete photo.");
+    }
+  }
+
+  return (
+    <section style={panelStyle} aria-labelledby="vehicle-photos-heading">
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", marginBottom: "14px" }}>
+        <h2 id="vehicle-photos-heading" style={{ margin: 0, color: "#23323a", fontSize: "16px" }}>Vehicle photos</h2>
+        <button type="button" onClick={() => void loadPhotos()} disabled={loading} style={actionStyle}>
+          REFRESH
+        </button>
+      </div>
+
+      {error && <p role="alert" style={{ margin: "0 0 12px", color: "#a52b2b", fontSize: "12px" }}>{error}</p>}
+      {notice && <p role="status" style={{ margin: "0 0 12px", color: "#176b50", fontSize: "12px" }}>{notice}</p>}
+
+      {loading ? (
+        <p style={{ color: "#78858b", fontSize: "12px" }}>Loading photos…</p>
+      ) : photos.length === 0 ? (
+        <p style={{ color: "#78858b", fontSize: "12px" }}>No photos have been added to this vehicle yet.</p>
+      ) : (
+        <div style={{ display: "grid", gap: "12px", marginBottom: "20px" }}>
+          {photos.map((photo) => (
+            <article key={photo.id} style={{ display: "grid", gridTemplateColumns: "104px minmax(0, 1fr)", gap: "12px", paddingBottom: "12px", borderBottom: "1px solid #edf1f2" }}>
+              <div style={{ width: "104px", height: "78px", background: "#f5f8f8", borderRadius: "4px", overflow: "hidden" }}>
+                {/* External image URLs are supplied by the admin and previewed directly. */}
+                <img src={photo.image_url} alt={photo.alt_text || "Vehicle"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: "0 0 5px", color: "#34454d", fontSize: "11px", fontWeight: 700, overflowWrap: "anywhere" }}>
+                  {photo.alt_text || "Vehicle photo"}
+                  {photo.is_primary ? " · PRIMARY" : ""}
+                </p>
+                <p style={{ margin: "0 0 9px", color: "#879197", fontSize: "9px" }}>Display order: {photo.display_order}</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+                  {!photo.is_primary && <button type="button" onClick={() => void setPrimary(photo.id)} style={actionStyle}>MAKE PRIMARY</button>}
+                  <button type="button" onClick={() => void deletePhoto(photo.id)} style={{ ...actionStyle, color: "#a52b2b" }}>DELETE</button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={addPhoto} style={{ display: "grid", gap: "10px", borderTop: "1px solid #e8edef", paddingTop: "17px" }}>
+        <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Add a photo</h3>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          IMAGE URL
+          <input required type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="https://…" style={fieldStyle} />
+        </label>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          ALT TEXT (OPTIONAL)
+          <input maxLength={255} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Front view of the vehicle" style={fieldStyle} />
+        </label>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          DISPLAY ORDER
+          <input required type="number" min="0" step="1" value={displayOrder} onChange={(event) => setDisplayOrder(event.target.value)} style={fieldStyle} />
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#34454d", fontSize: "11px" }}>
+          <input type="checkbox" checked={makePrimary} onChange={(event) => setMakePrimary(event.target.checked)} />
+          Set as primary photo
+        </label>
+        <button type="submit" disabled={saving || !imageUrl.trim()} style={{ ...actionStyle, border: 0, background: "#087c8b", color: "#fff", padding: "12px", opacity: saving ? 0.65 : 1 }}>
+          {saving ? "ADDING…" : "ADD PHOTO"}
+        </button>
+      </form>
+    </section>
+  );
+}
