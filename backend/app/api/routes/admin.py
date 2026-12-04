@@ -518,6 +518,42 @@ def update_location(
     db.refresh(location)
     return location
 
+@router.get(
+    "/vehicles",
+    response_model=list[VehicleRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_vehicles(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all vehicles in the rental fleet, ordered by name."""
+
+    statement = select(Vehicle).order_by(Vehicle.name)
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/vehicles/{vehicle_id}",
+    response_model=VehicleRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_vehicle_by_id(
+    vehicle_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one fleet vehicle by its ID."""
+
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vehicle not found.",
+        )
+    return vehicle
+
+
 @router.post(
     "/vehicles",
     response_model=VehicleRead,
