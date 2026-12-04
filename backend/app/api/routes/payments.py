@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
+import re
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -9,7 +10,19 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_role
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.models import Payment, Reservation, ReservationStatusHistory, User
+from app.models import (
+    Payment,
+    PaymentWebhookEvent,
+    Reservation,
+    ReservationStatusHistory,
+    User,
+)
+from app.services.payment_webhooks import (
+    WebhookPayloadError,
+    WebhookSignatureError,
+    parse_verified_payment_webhook,
+    verify_hmac_sha256_signature,
+)
 from app.services.payment_providers import (
     PaymentProvider,
     PaymentProviderNotConfigured,
@@ -306,3 +319,184 @@ def complete_sandbox_payment(
 
     db.refresh(payment)
     return payment
+
+
+@router.post(
+    "/webhooks/{provider}",
+    status_code=status.HTTP_200_OK,
+)
+async def receive_payment_webhook(
+    provider: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Accept a signed, normalized provider event and process it once."""
+    settings = get_settings()
+    if settings.payment_mode != "live":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Live payment webhooks are not enabled.",
+        )
+    if settings.payment_webhook_secret is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment webhook verification is not configured.",
+        )
+    if not re.fullmatch(r"[a-z0-9-]{2,30}", provider):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment provider not found.",
+        )
+
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > 65536:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Webhook payload is too large.",
+        )
+    raw_body = await request.body()
+    if len(raw_body) > 65536:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Webhook payload is too large.",
+        )
+
+    try:
+        verify_hmac_sha256_signature(
+            raw_body=raw_body,
+            signature_header=request.headers.get("x-webhook-signature"),
+            secret=settings.payment_webhook_secret.get_secret_value(),
+        )
+        event = parse_verified_payment_webhook(raw_body)
+    except WebhookSignatureError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+    except WebhookPayloadError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    provider_name = provider.replace("-", " ").title()
+    existing_event = db.scalar(
+        select(PaymentWebhookEvent)
+        .where(
+            PaymentWebhookEvent.payment_provider == provider_name,
+            PaymentWebhookEvent.event_id == event.event_id,
+        )
+        .with_for_update()
+    )
+    if existing_event is not None:
+        if existing_event.payload_sha256 != event.payload_sha256:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Webhook event ID was already used with a different payload.",
+            )
+        if existing_event.processing_status == "Processed":
+            return {"received": True, "duplicate": True}
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=existing_event.failure_reason or "Webhook event was already rejected.",
+        )
+
+    webhook_record = PaymentWebhookEvent(
+        payment_provider=provider_name,
+        event_id=event.event_id,
+        payload_sha256=event.payload_sha256,
+        processing_status="Received",
+    )
+    db.add(webhook_record)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raced_event = db.scalar(
+            select(PaymentWebhookEvent).where(
+                PaymentWebhookEvent.payment_provider == provider_name,
+                PaymentWebhookEvent.event_id == event.event_id,
+            )
+        )
+        if (
+            raced_event is not None
+            and raced_event.payload_sha256 == event.payload_sha256
+            and raced_event.processing_status == "Processed"
+        ):
+            return {"received": True, "duplicate": True}
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Webhook event has already been received.",
+        )
+
+    def reject_event(reason: str, http_status: int = 400):
+        webhook_record.processing_status = "Rejected"
+        webhook_record.failure_reason = reason[:255]
+        db.commit()
+        raise HTTPException(status_code=http_status, detail=reason)
+
+    payment = db.scalar(
+        select(Payment)
+        .where(Payment.id == event.payment_id)
+        .with_for_update()
+    )
+    if payment is None:
+        reject_event("Payment referenced by webhook was not found.", 404)
+    if payment.payment_provider.lower() != provider_name.lower():
+        reject_event("Webhook provider does not match the payment.")
+    if payment.amount != event.amount or payment.currency.upper() != event.currency:
+        reject_event("Webhook amount or currency does not match the payment.")
+
+    reservation = db.scalar(
+        select(Reservation)
+        .where(Reservation.id == payment.reservation_id)
+        .with_for_update()
+    )
+    if reservation is None:
+        reject_event("Reservation referenced by payment was not found.", 404)
+
+    if payment.payment_status == event.payment_status:
+        if (
+            event.payment_status == "Paid"
+            and payment.transaction_reference != event.transaction_reference
+        ):
+            reject_event("Payment is already paid with a different transaction reference.", 409)
+        webhook_record.processing_status = "Processed"
+        webhook_record.processed_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"received": True, "duplicate": False}
+
+    if payment.payment_status != "Pending":
+        reject_event("Payment has already reached a different final status.", 409)
+
+    if event.payment_status == "Paid":
+        if reservation.reservation_status != "Pending":
+            reject_event("Reservation is not pending and cannot be confirmed.", 409)
+        old_status = reservation.reservation_status
+        payment.payment_status = "Paid"
+        payment.transaction_reference = event.transaction_reference
+        payment.paid_at = datetime.now(timezone.utc)
+        reservation.reservation_status = "Confirmed"
+        db.add(
+            ReservationStatusHistory(
+                reservation_id=reservation.id,
+                old_status=old_status,
+                new_status="Confirmed",
+                changed_by_user_id=None,
+                change_reason=f"Payment confirmed by {provider_name} webhook.",
+            )
+        )
+    else:
+        payment.payment_status = "Failed"
+
+    webhook_record.processing_status = "Processed"
+    webhook_record.processed_at = datetime.now(timezone.utc)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Webhook event could not be applied to the payment.",
+        )
+    return {"received": True, "duplicate": False}
