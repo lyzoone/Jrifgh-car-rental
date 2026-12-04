@@ -43,9 +43,48 @@ def enable_live_webhooks(monkeypatch):
         "get_settings",
         lambda: SimpleNamespace(
             payment_mode="live",
-            payment_webhook_secret=SecretStr(WEBHOOK_SECRET),
+            charipay_webhook_secret=SecretStr(WEBHOOK_SECRET),
         ),
     )
+
+
+def test_unknown_provider_webhook_is_not_accepted(
+    client, monkeypatch
+):
+    enable_live_webhooks(monkeypatch)
+
+    response = client.post(
+        "/api/v1/payments/webhooks/unregistered-provider",
+        content=b"{}",
+        headers={"x-webhook-signature": "sha256=" + ("0" * 64)},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Payment provider not found."
+
+
+def test_provider_without_its_own_secret_is_not_accepted(
+    client, monkeypatch
+):
+    from app.api.routes import payments as payments_route
+
+    monkeypatch.setattr(
+        payments_route,
+        "get_settings",
+        lambda: SimpleNamespace(
+            payment_mode="live",
+            charipay_webhook_secret=None,
+            naps_webhook_secret=None,
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/payments/webhooks/charipay",
+        content=b"{}",
+    )
+
+    assert response.status_code == 503
+    assert "not configured for this provider" in response.json()["detail"]
 
 
 def make_pending_payment(db_session, payment_setup):
