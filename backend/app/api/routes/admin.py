@@ -943,6 +943,8 @@ def update_vehicle_photo(
         ).all()
         for other in other_photos:
             other.is_primary = False
+        # Release the partial unique index before promoting this photo.
+        db.flush()
 
     for field, value in updates.items():
         if field == "image_url":
