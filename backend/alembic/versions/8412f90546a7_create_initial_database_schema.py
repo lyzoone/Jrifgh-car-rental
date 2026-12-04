@@ -27,8 +27,7 @@ def upgrade() -> None:
     sa.Column('first_name', sa.String(length=100), nullable=False),
     sa.Column('last_name', sa.String(length=100), nullable=False),
     sa.Column('email', sa.String(length=255), nullable=False),
-    sa.Column('phone', sa.Str
-    ing(length=30), nullable=False),
+    sa.Column('phone', sa.String(length=30), nullable=False),
     sa.Column('date_of_birth', sa.Date(), nullable=True),
     sa.Column('address', sa.Text(), nullable=True),
     sa.Column('city', sa.String(length=100), nullable=True),
