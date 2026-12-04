@@ -108,3 +108,22 @@ class ReservationRead(BaseModel):
     special_requests: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ReservationStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reservation_status: ReservationStatus
+    change_reason: str | None = Field(default=None, max_length=500)
+
+
+class ReservationStatusHistoryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    reservation_id: UUID
+    old_status: ReservationStatus | None
+    new_status: ReservationStatus
+    changed_by_user_id: UUID | None
+    change_reason: str | None
+    created_at: datetime
