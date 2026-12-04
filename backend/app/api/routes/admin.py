@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, User
+from app.models import Customer, Payment, User
 from app.schemas.customer import CustomerRead, CustomerUpdate
+from app.schemas.payment import PaymentRead
 
 
 router = APIRouter(
@@ -145,3 +146,41 @@ def update_customer(
 
     db.refresh(customer)
     return customer
+
+
+
+@router.get(
+    "/payments",
+    response_model=list[PaymentRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_payments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all payment records, newest first."""
+
+    statement = select(Payment).order_by(Payment.created_at.desc())
+    payments = db.scalars(statement).all()
+    return payments
+
+
+@router.get(
+    "/payments/{payment_id}",
+    response_model=PaymentRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_payment_by_id(
+    payment_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one payment record by its ID."""
+
+    payment = db.get(Payment, payment_id)
+    if payment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found.",
+        )
+    return payment
