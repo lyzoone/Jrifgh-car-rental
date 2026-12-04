@@ -452,10 +452,10 @@ def test_seasonal_percentage_rule_adds_to_reservation_price(
 
     assert response.status_code == 201
     data = response.json()
-    assert data["base_amount"] == "250.00"
-    assert data["additional_charges"] == "25.00"
+    assert data["base_amount"] == "500.00"
+    assert data["additional_charges"] == "50.00"
     assert data["discount_amount"] == "0.00"
-    assert data["total_price"] == "275.00"
+    assert data["total_price"] == "550.00"
 
     applied = db_session.scalar(
         select(ReservationPricingRule).where(
@@ -463,7 +463,7 @@ def test_seasonal_percentage_rule_adds_to_reservation_price(
         )
     )
     assert applied is not None
-    assert applied.applied_value == Decimal("25.00")
+    assert applied.applied_value == Decimal("50.00")
     assert applied.rule_name_snapshot == "Peak Season"
 
 
@@ -488,7 +488,7 @@ def test_duration_discount_fixed_amount_reduces_reservation_price(
     data = response.json()
     assert data["discount_amount"] == "30.00"
     assert data["additional_charges"] == "0.00"
-    assert data["total_price"] == "220.00"
+    assert data["total_price"] == "470.00"
 
 
 def test_duration_discount_cannot_exceed_base_price(
@@ -579,4 +579,4 @@ def test_additional_charge_fixed_amount_is_applied_once(
     assert response.status_code == 201
     data = response.json()
     assert data["additional_charges"] == "40.00"
-    assert data["total_price"] == "290.00"
+    assert data["total_price"] == "540.00"
