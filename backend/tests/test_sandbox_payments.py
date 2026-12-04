@@ -406,3 +406,57 @@ def test_customer_cannot_create_another_checkout_after_successful_payment(
         )
     ).all()
     assert len(payments) == 1
+
+def test_checkout_fails_closed_when_live_mode_has_no_provider(
+    client, payment_setup, monkeypatch
+):
+    from app.api.routes import payments as payments_route
+
+    monkeypatch.setattr(
+        payments_route,
+        "get_settings",
+        lambda: SimpleNamespace(
+            environment="development",
+            payment_mode="live",
+        ),
+    )
+    authenticate(client, payment_setup["user"])
+
+    response = start_checkout(client, payment_setup["reservation"])
+
+    assert response.status_code == 503
+    assert "Live payment processing is not configured" in response.json()["detail"]
+
+
+def test_sandbox_completion_is_disabled_when_live_mode_is_selected(
+    client, payment_setup, db_session, monkeypatch
+):
+    from app.api.routes import payments as payments_route
+
+    payment = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Pending",
+    )
+    db_session.add(payment)
+    db_session.flush()
+    monkeypatch.setattr(
+        payments_route,
+        "get_settings",
+        lambda: SimpleNamespace(
+            environment="development",
+            payment_mode="live",
+        ),
+    )
+    authenticate(client, payment_setup["user"])
+
+    response = client.post(
+        f"/api/v1/payments/{payment.id}/sandbox/complete",
+        json={"outcome": "success"},
+    )
+
+    assert response.status_code == 404
+
