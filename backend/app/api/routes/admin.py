@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle
+from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
@@ -20,6 +20,7 @@ from app.schemas.pricing_rule import (
 )
 from app.schemas.reservation import ReservationRead, ReservationStatusHistoryRead, ReservationStatusUpdate
 from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
+from app.schemas.vehicle_photo import VehiclePhotoCreate, VehiclePhotoRead, VehiclePhotoUpdate
 
 
 router = APIRouter(
@@ -839,6 +840,142 @@ def update_vehicle(
     return vehicle
 
 
+@router.get(
+    "/vehicles/{vehicle_id}/photos",
+    response_model=list[VehiclePhotoRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_vehicle_photos(
+    vehicle_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """List a vehicle's photos in display order."""
+
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+
+    statement = (
+        select(VehiclePhoto)
+        .where(VehiclePhoto.vehicle_id == vehicle_id)
+        .order_by(VehiclePhoto.display_order, VehiclePhoto.created_at)
+    )
+    return db.scalars(statement).all()
+
+
+@router.post(
+    "/vehicles/{vehicle_id}/photos",
+    response_model=VehiclePhotoRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_vehicle_photo(
+    vehicle_id: uuid.UUID,
+    data: VehiclePhotoCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Attach an image URL to a vehicle."""
+
+    if data.vehicle_id != vehicle_id:
+        raise HTTPException(status_code=422, detail="Photo vehicle_id must match the URL.")
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+
+    if data.is_primary:
+        existing_primary = db.scalars(
+            select(VehiclePhoto).where(
+                VehiclePhoto.vehicle_id == vehicle_id,
+                VehiclePhoto.is_primary.is_(True),
+            )
+        ).all()
+        for photo in existing_primary:
+            photo.is_primary = False
+
+    photo = VehiclePhoto(
+        vehicle_id=vehicle_id,
+        image_url=str(data.image_url),
+        alt_text=data.alt_text,
+        display_order=data.display_order,
+        is_primary=data.is_primary,
+    )
+    db.add(photo)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Vehicle photo could not be created.")
+    db.refresh(photo)
+    return photo
+
+
+@router.patch(
+    "/vehicle-photos/{photo_id}",
+    response_model=VehiclePhotoRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_vehicle_photo(
+    photo_id: uuid.UUID,
+    data: VehiclePhotoUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update a photo URL, description, display order, or primary selection."""
+
+    photo = db.get(VehiclePhoto, photo_id)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="Vehicle photo not found.")
+
+    updates = data.model_dump(exclude_unset=True)
+    for field in ("image_url", "display_order", "is_primary"):
+        if field in updates and updates[field] is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be null.")
+
+    if not updates:
+        return photo
+
+    if updates.get("is_primary") is True:
+        other_photos = db.scalars(
+            select(VehiclePhoto).where(
+                VehiclePhoto.vehicle_id == photo.vehicle_id,
+                VehiclePhoto.id != photo.id,
+                VehiclePhoto.is_primary.is_(True),
+            )
+        ).all()
+        for other in other_photos:
+            other.is_primary = False
+
+    for field, value in updates.items():
+        if field == "image_url":
+            value = str(value)
+        setattr(photo, field, value)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Vehicle photo update could not be completed.")
+    db.refresh(photo)
+    return photo
+
+
+@router.delete(
+    "/vehicle-photos/{photo_id}",
+    status_code=status.HTTP_200_OK,
+)
+def delete_vehicle_photo(
+    photo_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Remove a photo from a vehicle."""
+
+    photo = db.get(VehiclePhoto, photo_id)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="Vehicle photo not found.")
+
+    db.delete(photo)
+    db.commit()
+    return {"message": "Vehicle photo deleted."}
 
 
 @router.get(
