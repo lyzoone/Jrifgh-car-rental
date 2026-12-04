@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Location, Payment, PricingRule, Reservation, User, Vehicle
+from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, User, Vehicle
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
+from app.schemas.refund import RefundRead
 from app.schemas.pricing_rule import (
     PricingRuleCreate,
     PricingRuleRead,
@@ -628,3 +629,40 @@ def update_vehicle(
     db.refresh(vehicle)
     return vehicle
 
+
+
+
+@router.get(
+    "/refunds",
+    response_model=list[RefundRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_refunds(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all refund records, newest first."""
+
+    statement = select(Refund).order_by(Refund.created_at.desc())
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/refunds/{refund_id}",
+    response_model=RefundRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_refund_by_id(
+    refund_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one refund record by its ID."""
+
+    refund = db.get(Refund, refund_id)
+    if refund is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Refund not found.",
+        )
+    return refund
