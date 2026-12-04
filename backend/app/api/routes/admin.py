@@ -1,15 +1,21 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Payment, Reservation, User
+from app.models import Customer, Payment, PricingRule, Reservation, User
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.payment import PaymentRead
+from app.schemas.pricing_rule import (
+    PricingRuleCreate,
+    PricingRuleRead,
+    PricingRuleUpdate,
+)
 from app.schemas.reservation import ReservationRead
 
 
@@ -221,3 +227,144 @@ def get_reservation_by_id(
             detail="Reservation not found.",
         )
     return reservation
+
+
+@router.get(
+    "/pricing-rules",
+    response_model=list[PricingRuleRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_pricing_rules(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all pricing rules, newest first."""
+
+    statement = select(PricingRule).order_by(PricingRule.created_at.desc())
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/pricing-rules/{pricing_rule_id}",
+    response_model=PricingRuleRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_pricing_rule_by_id(
+    pricing_rule_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one pricing rule by its ID."""
+
+    pricing_rule = db.get(PricingRule, pricing_rule_id)
+    if pricing_rule is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pricing rule not found.",
+        )
+    return pricing_rule
+
+
+@router.post(
+    "/pricing-rules",
+    response_model=PricingRuleRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_pricing_rule(
+    data: PricingRuleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Create a pricing rule."""
+
+    pricing_rule = PricingRule(**data.model_dump())
+    db.add(pricing_rule)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Pricing rule could not be created.",
+        )
+
+    db.refresh(pricing_rule)
+    return pricing_rule
+
+
+@router.patch(
+    "/pricing-rules/{pricing_rule_id}",
+    response_model=PricingRuleRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_pricing_rule(
+    pricing_rule_id: uuid.UUID,
+    data: PricingRuleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update a pricing rule, including activating or deactivating it."""
+
+    pricing_rule = db.get(PricingRule, pricing_rule_id)
+    if pricing_rule is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pricing rule not found.",
+        )
+
+    updates = data.model_dump(exclude_unset=True)
+    required_fields = {
+        "name",
+        "rule_type",
+        "adjustment_type",
+        "adjustment_value",
+        "is_active",
+    }
+
+    for field in required_fields:
+        if field in updates and updates[field] is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} cannot be null.",
+            )
+
+    if not updates:
+        return pricing_rule
+
+    merged_values = {
+        "name": pricing_rule.name,
+        "rule_type": pricing_rule.rule_type,
+        "description": pricing_rule.description,
+        "adjustment_type": pricing_rule.adjustment_type,
+        "adjustment_value": pricing_rule.adjustment_value,
+        "start_date": pricing_rule.start_date,
+        "end_date": pricing_rule.end_date,
+        "minimum_rental_days": pricing_rule.minimum_rental_days,
+        "maximum_rental_days": pricing_rule.maximum_rental_days,
+        "is_active": pricing_rule.is_active,
+    }
+    merged_values.update(updates)
+
+    try:
+        PricingRuleCreate.model_validate(merged_values)
+    except ValidationError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The updated pricing rule has an invalid date or rental-day range.",
+        )
+
+    for field, value in updates.items():
+        setattr(pricing_rule, field, value)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Pricing rule update could not be completed.",
+        )
+
+    db.refresh(pricing_rule)
+    return pricing_rule
