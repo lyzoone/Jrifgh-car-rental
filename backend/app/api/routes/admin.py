@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Payment, User
+from app.models import Customer, Payment, Reservation, User
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.payment import PaymentRead
+from app.schemas.reservation import ReservationRead
 
 
 router = APIRouter(
@@ -148,7 +149,6 @@ def update_customer(
     return customer
 
 
-
 @router.get(
     "/payments",
     response_model=list[PaymentRead],
@@ -184,3 +184,40 @@ def get_payment_by_id(
             detail="Payment not found.",
         )
     return payment
+
+
+@router.get(
+    "/reservations",
+    response_model=list[ReservationRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_all_reservations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return all reservations, newest first."""
+
+    statement = select(Reservation).order_by(Reservation.created_at.desc())
+    reservations = db.scalars(statement).all()
+    return reservations
+
+
+@router.get(
+    "/reservations/{reservation_id}",
+    response_model=ReservationRead,
+    status_code=status.HTTP_200_OK,
+)
+def get_reservation_by_id(
+    reservation_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return one reservation by its ID."""
+
+    reservation = db.get(Reservation, reservation_id)
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reservation not found.",
+        )
+    return reservation
