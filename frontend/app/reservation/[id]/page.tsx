@@ -1,8 +1,18 @@
+import { Suspense } from "react";
+
+export default function ReservationDetailsPage(props: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div style={{ padding: "48px 7%" }}>Loading details...</div>}>
+      <ReservationDetailsPageContent {...props} />
+    </Suspense>
+  );
+}
+
 type ReservationDetailsPageProps = {
   params: Promise<{ id: string }>;
 };
 
-export default async function ReservationDetailsPage({ params }: ReservationDetailsPageProps) {
+async function ReservationDetailsPageContent({ params }: ReservationDetailsPageProps) {
   const { id } = await params;
 
   return (

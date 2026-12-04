@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 type AdminLocationDetailsPageProps = {
   params: Promise<{ id: string }>;
 };
@@ -17,9 +19,16 @@ const detailGroups = [
   },
 ];
 
-export default async function AdminLocationDetailsPage({ params }: AdminLocationDetailsPageProps) {
+async function LocationReference({ params }: AdminLocationDetailsPageProps) {
   const { id } = await params;
+  return (
+    <span style={{ background: "#e8f3f4", color: "#087c8b", padding: "10px 13px", borderRadius: "3px", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>
+      LOCATION ID: {id}
+    </span>
+  );
+}
 
+export default function AdminLocationDetailsPage({ params }: AdminLocationDetailsPageProps) {
   return (
     <main style={{ background: "#f5f8f8", minHeight: "75vh", padding: "48px 7% 76px" }}>
       <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
@@ -30,7 +39,7 @@ export default async function AdminLocationDetailsPage({ params }: AdminLocation
             <h1 style={{ margin: "0 0 8px", color: "#1d2730", fontSize: "clamp(30px, 4vw, 40px)", letterSpacing: "-1px" }}>Location Details</h1>
             <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>Review the location record and its pickup and return settings.</p>
           </div>
-          <span style={{ background: "#e8f3f4", color: "#087c8b", padding: "10px 13px", borderRadius: "3px", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>LOCATION ID: {id}</span>
+          <Suspense fallback={<span>Loading location ID...</span>}><LocationReference params={params} /></Suspense>
         </div>
 
         <section style={{ display: "grid", gap: "16px" }}>

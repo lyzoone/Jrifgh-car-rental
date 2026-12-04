@@ -1,3 +1,13 @@
+import { Suspense } from "react";
+
+export default function AdminVehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div style={{ padding: "48px 7%" }}>Loading details...</div>}>
+      <AdminVehicleDetailsPageContent {...props} />
+    </Suspense>
+  );
+}
+
 import VehiclePhotoManager from "@/app/components/admin/VehiclePhotoManager";
 
 const detailSections = [
@@ -29,7 +39,7 @@ const detailSections = [
   },
 ];
 
-export default async function AdminVehicleDetailsPage({
+async function AdminVehicleDetailsPageContent({
   params,
 }: {
   params: Promise<{ id: string }>;

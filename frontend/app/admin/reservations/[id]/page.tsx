@@ -1,4 +1,14 @@
-export default async function AdminReservationDetailsPage({
+import { Suspense } from "react";
+
+export default function AdminReservationDetailsPage(props: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div style={{ padding: "48px 7%" }}>Loading details...</div>}>
+      <AdminReservationDetailsPageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function AdminReservationDetailsPageContent({
   params,
 }: {
   params: Promise<{ id: string }>;

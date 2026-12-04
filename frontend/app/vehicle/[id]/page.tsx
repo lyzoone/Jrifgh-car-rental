@@ -1,3 +1,13 @@
+import { Suspense } from "react";
+
+export default function VehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div style={{ padding: "48px 7%" }}>Loading details...</div>}>
+      <VehicleDetailsPageContent {...props} />
+    </Suspense>
+  );
+}
+
 const vehicles: Record<string, { name: string; category: string; description: string }> = {
   "dacia-logan": {
     name: "Dacia Logan",
@@ -31,7 +41,7 @@ const vehicles: Record<string, { name: string; category: string; description: st
   },
 };
 
-export default async function VehicleDetailsPage({
+async function VehicleDetailsPageContent({
   params,
 }: {
   params: Promise<{ id: string }>;

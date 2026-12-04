@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 const paymentSections = [
   {
     title: "Transaction information",
@@ -29,13 +31,24 @@ const paymentSections = [
   },
 ];
 
-export default async function AdminPaymentDetailsPage({
+async function PaymentReference({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  return (
+    <p style={{ margin: 0, color: "#66737b", fontSize: "12px" }}>
+      Payment reference: {id}
+    </p>
+  );
+}
 
+export default function AdminPaymentDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
     <main style={{ background: "#f5f8f8", minHeight: "75vh", padding: "48px 7% 76px" }}>
       <div style={{ maxWidth: "1080px", margin: "0 auto" }}>
@@ -43,7 +56,7 @@ export default async function AdminPaymentDetailsPage({
         <div style={{ margin: "22px 0 28px" }}>
           <span className="kicker">ADMINISTRATION / PAYMENTS</span>
           <h1 style={{ margin: "0 0 8px", color: "#1d2730", fontSize: "clamp(30px, 4vw, 40px)", letterSpacing: "-1px" }}>Payment Details</h1>
-          <p style={{ margin: 0, color: "#66737b", fontSize: "12px" }}>Payment reference: {id}</p>
+          <Suspense fallback={<p style={{ margin: 0, color: "#66737b", fontSize: "12px" }}>Loading payment reference...</p>}><PaymentReference params={params} /></Suspense>
         </div>
 
         <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(250px, .8fr)", gap: "18px", alignItems: "start" }}>
