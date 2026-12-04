@@ -156,20 +156,16 @@ def test_invalid_vehicle_update_returns_422(admin_client, vehicle):
     assert response.status_code == 422
 
 
-def test_customer_role_cannot_create_vehicle(client):
+def test_customer_role_cannot_create_vehicle(client, db_session):
     customer_user = User(
         email=f"customer-{uuid.uuid4().hex}@example.com",
         password_hash="test-password-hash",
         role="Customer",
     )
-    db = Session(bind=engine.connect())
-    try:
-        db.add(customer_user)
-        db.commit()
-        token = create_access_token(subject=str(customer_user.id))
-    finally:
-        db.close()
+    db_session.add(customer_user)
+    db_session.flush()
 
+    token = create_access_token(subject=str(customer_user.id))
     client.cookies.set("access_token", token)
     response = client.post(
         "/api/v1/admin/vehicles",
