@@ -187,13 +187,16 @@ def test_customer_can_list_only_their_own_reservations(
         email=f"other-{uuid.uuid4().hex}@example.test",
         phone="+212600000002",
     )
+    db_session.add(other_customer)
+    db_session.flush()
+
     other = make_confirmed_reservation(
         other_customer,
         booking_setup,
         datetime(2030, 6, 10, 10, tzinfo=timezone.utc),
         datetime(2030, 6, 12, 10, tzinfo=timezone.utc),
     )
-    db_session.add_all([other_customer, own, other])
+    db_session.add_all([own, other])
     db_session.flush()
 
     response = customer_client.get("/api/v1/reservations/me")
