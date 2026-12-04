@@ -407,6 +407,7 @@ def test_customer_cannot_create_another_checkout_after_successful_payment(
     ).all()
     assert len(payments) == 1
 
+
 def test_checkout_fails_closed_when_live_mode_has_no_provider(
     client, payment_setup, monkeypatch
 ):
