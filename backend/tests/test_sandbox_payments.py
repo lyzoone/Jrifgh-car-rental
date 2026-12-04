@@ -272,9 +272,8 @@ def test_sandbox_failure_does_not_confirm_reservation(
 
 
 def test_customer_cannot_complete_another_customers_payment(
-    client, payment_setup
+    client, payment_setup, db_session
 ):
-    authenticate(client, payment_setup["other_user"])
     payment = Payment(
         reservation_id=payment_setup["reservation"].id,
         amount=Decimal("500.00"),
@@ -283,13 +282,15 @@ def test_customer_cannot_complete_another_customers_payment(
         payment_provider="Sandbox",
         payment_status="Pending",
     )
-    # Create the payment as setup data before authenticating the other user.
-    client.app.dependency_overrides[get_db]
+    db_session.add(payment)
+    db_session.flush()
+    authenticate(client, payment_setup["other_user"])
+
     response = client.post(
-        "/api/v1/payments/checkout",
-        json={"reservation_id": str(payment_setup["reservation"].id)},
+        f"/api/v1/payments/{payment.id}/sandbox/complete",
+        json={"outcome": "success"},
     )
-    # The other user cannot create a checkout for the first customer's reservation.
+
     assert response.status_code == 404
 
 
