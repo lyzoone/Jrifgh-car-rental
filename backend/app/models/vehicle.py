@@ -48,5 +48,5 @@ class Vehicle(Base):
 
     reservations: Mapped[list[Reservation]] = relationship(back_populates="vehicle")
     photos: Mapped[list[VehiclePhoto]] = relationship(
-        back_populates="vehicle", cascade="all, delete-orphan"
+        back_populates="vehicle", cascade="all, delete-orphan", order_by="VehiclePhoto.display_order"
     )
