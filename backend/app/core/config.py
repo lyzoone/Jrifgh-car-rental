@@ -17,7 +17,10 @@ class Settings(BaseSettings):
 
     # Payment processing remains in sandbox until a merchant provider is approved.
     payment_mode: Literal["sandbox", "live"] = "sandbox"
-    payment_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
+    # Keep webhook credentials separate so compromise or rotation of one provider
+    # does not affect another. Provider adapters must follow official signing docs.
+    charipay_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
+    naps_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
 
     # Database configuration
     database_url: SecretStr | None = None
