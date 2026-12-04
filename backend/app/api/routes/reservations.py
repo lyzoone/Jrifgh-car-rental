@@ -20,7 +20,7 @@ from app.models import (
     User,
     Vehicle,
 )
-from app.schemas.reservation import ReservationCreate, ReservationRead
+from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationStatusHistoryRead
 
 
 router = APIRouter(prefix="/reservations", tags=["Reservations"])
@@ -280,6 +280,39 @@ def get_my_reservation(
             detail="Reservation not found.",
         )
     return reservation
+
+
+@router.get(
+    "/{reservation_id}/status-history",
+    response_model=list[ReservationStatusHistoryRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_my_reservation_status_history(
+    reservation_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Customer")),
+):
+    """Return status history only for a reservation owned by this customer."""
+
+    _get_customer_user(current_user)
+    reservation = db.scalar(
+        select(Reservation).where(
+            Reservation.id == reservation_id,
+            Reservation.customer_id == current_user.customer.id,
+        )
+    )
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reservation not found.",
+        )
+
+    statement = (
+        select(ReservationStatusHistory)
+        .where(ReservationStatusHistory.reservation_id == reservation_id)
+        .order_by(ReservationStatusHistory.created_at, ReservationStatusHistory.id)
+    )
+    return db.scalars(statement).all()
 
 
 @router.post(
