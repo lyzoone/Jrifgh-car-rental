@@ -47,7 +47,7 @@ def client(db_session):
 @pytest.fixture
 def admin_client(client, db_session):
     admin = User(
-        email=f"admin-{uuid.uuid4().hex}@example.test",
+        email=f"admin-{uuid.uuid4().hex}@example.com",
         password_hash="test-password-hash",
         role="Admin",
     )
@@ -64,7 +64,7 @@ def customer(db_session):
     record = Customer(
         first_name="Test",
         last_name="Customer",
-        email=f"customer-{uuid.uuid4().hex}@example.test",
+        email=f"customer-{uuid.uuid4().hex}@example.com",
         phone="+212600000001",
     )
     db_session.add(record)
@@ -91,7 +91,7 @@ def test_updating_customer_email_also_updates_linked_user(
     admin_client,
     db_session,
 ):
-    original_email = f"linked-{uuid.uuid4().hex}@example.test"
+    original_email = f"linked-{uuid.uuid4().hex}@example.com"
     customer_record = Customer(
         first_name="Linked",
         last_name="Customer",
@@ -108,7 +108,7 @@ def test_updating_customer_email_also_updates_linked_user(
     db_session.add(user)
     db_session.flush()
 
-    new_email = f"updated-{uuid.uuid4().hex}@example.test"
+    new_email = f"updated-{uuid.uuid4().hex}@example.com"
     response = admin_client.patch(
         f"/api/v1/admin/customers/{customer_record.id}",
         json={"email": new_email},
@@ -127,7 +127,7 @@ def test_duplicate_customer_email_is_rejected(
     duplicate = Customer(
         first_name="Another",
         last_name="Customer",
-        email=f"duplicate-{uuid.uuid4().hex}@example.test",
+        email=f"duplicate-{uuid.uuid4().hex}@example.com",
         phone="+212600000004",
     )
     db_session.add(duplicate)
@@ -150,9 +150,13 @@ def test_updating_missing_customer_returns_404(admin_client):
     assert response.status_code == 404
 
 
-def test_customer_role_cannot_update_customer_profile(client, db_session, customer):
+def test_customer_role_cannot_update_customer_profile(
+    client,
+    db_session,
+    customer,
+):
     user = User(
-        email=f"regular-{uuid.uuid4().hex}@example.test",
+        email=f"regular-{uuid.uuid4().hex}@example.com",
         password_hash="test-password-hash",
         role="Customer",
     )
