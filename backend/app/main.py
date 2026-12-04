@@ -1,8 +1,35 @@
 from fastapi import FastAPI
 
+from app.api.routes.admin import router as admin_router
+from app.api.routes.auth import router as auth_router
+from app.api.routes.customers import router as customers_router
+from app.api.routes.vehicles import router as vehicles_router
+
+
 app = FastAPI(title="JRIFGH API")
 
 
 @app.get("/")
 def home():
     return {"message": "JRIFGH API is running"}
+
+
+app.include_router(
+    vehicles_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    auth_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    customers_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    admin_router,
+    prefix="/api/v1",
+)

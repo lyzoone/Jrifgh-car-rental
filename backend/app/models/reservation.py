@@ -2,18 +2,27 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, Uuid, func, text
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 class Reservation(Base):
     __tablename__ = "reservations"
     __table_args__ = (
-        CheckConstraint("return_datetime > pickup_datetime", name="ck_reservations_return_after_pickup"),
-        CheckConstraint("rental_days > 0", name="ck_reservations_rental_days_positive"),
-        CheckConstraint("daily_rate >= 0 AND base_amount >= 0 AND discount_amount >= 0 AND additional_charges >= 0 AND tax_amount >= 0 AND total_price >= 0", name="ck_reservations_amounts_nonnegative"),
-        CheckConstraint("reservation_status IN ('Pending', 'Confirmed', 'Cancelled', 'Completed')", name="ck_reservations_status"),
-    )
+    CheckConstraint("return_datetime > pickup_datetime", name="ck_reservations_return_after_pickup"),
+    CheckConstraint("rental_days > 0", name="ck_reservations_rental_days_positive"),
+    CheckConstraint("daily_rate >= 0 AND base_amount >= 0 AND discount_amount >= 0 AND additional_charges >= 0 AND tax_amount >= 0 AND total_price >= 0", name="ck_reservations_amounts_nonnegative"),
+    CheckConstraint("reservation_status IN ('Pending', 'Confirmed', 'Cancelled', 'Completed')", name="ck_reservations_status"),
+    ExcludeConstraint(
+
+        ("vehicle_id", "="),
+        (text("tstzrange(pickup_datetime, return_datetime, '[)')"), "&&"),
+        where=text("reservation_status = 'Confirmed'"),
+        using="gist",
+        name="ex_reservations_no_confirmed_vehicle_overlap",
+    ),
+)
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     reservation_number: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
     customer_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("customers.id", ondelete="RESTRICT"), nullable=False)

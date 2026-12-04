@@ -1,0 +1,110 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    field_validator,
+    model_validator,
+)
+
+
+ReservationStatus = Literal[
+    "Pending",
+    "Confirmed",
+    "Cancelled",
+    "Completed",
+]
+
+
+def validate_timezone(value: datetime) -> datetime:
+    if value.utcoffset() is None:
+        raise ValueError("Datetime must include a timezone")
+    return value
+
+
+class ReservationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle_id: UUID
+    pickup_location_id: UUID
+    return_location_id: UUID
+    pickup_datetime: datetime
+    return_datetime: datetime
+    special_requests: str | None = None
+
+    @field_validator("pickup_datetime", "return_datetime")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        return validate_timezone(value)
+
+    @model_validator(mode="after")
+    def validate_rental_period(self):
+        if self.return_datetime <= self.pickup_datetime:
+            raise ValueError("Return datetime must be after pickup datetime")
+        return self
+
+
+class ReservationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pickup_location_id: UUID | None = None
+    return_location_id: UUID | None = None
+    pickup_datetime: datetime | None = None
+    return_datetime: datetime | None = None
+    special_requests: str | None = None
+
+    @field_validator(
+        "pickup_location_id",
+        "return_location_id",
+        "pickup_datetime",
+        "return_datetime",
+        mode="before",
+    )
+    @classmethod
+    def reject_null_booking_fields(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null")
+        return value
+
+    @field_validator("pickup_datetime", "return_datetime")
+    @classmethod
+    def require_timezone(cls, value: datetime | None):
+        return validate_timezone(value)
+
+    @model_validator(mode="after")
+    def validate_rental_period(self):
+        if (
+            self.pickup_datetime is not None
+            and self.return_datetime is not None
+            and self.return_datetime <= self.pickup_datetime
+        ):
+            raise ValueError("Return datetime must be after pickup datetime")
+        return self
+
+
+class ReservationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    reservation_number: str
+    customer_id: UUID
+    vehicle_id: UUID
+    pickup_location_id: UUID
+    return_location_id: UUID
+    pickup_datetime: datetime
+    return_datetime: datetime
+    rental_days: int
+    daily_rate: Decimal
+    currency: str
+    base_amount: Decimal
+    discount_amount: Decimal
+    additional_charges: Decimal
+    tax_amount: Decimal
+    total_price: Decimal
+    reservation_status: ReservationStatus
+    special_requests: str | None
+    created_at: datetime
+    updated_at: datetime

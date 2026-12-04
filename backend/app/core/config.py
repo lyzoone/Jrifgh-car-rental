@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,7 +14,14 @@ class Settings(BaseSettings):
 
     app_name: str = "JRIFGH Car Rental API"
     environment: Literal["development", "testing", "production"] = "development"
+
+    # Database configuration
     database_url: SecretStr | None = None
+
+    # JWT authentication configuration
+    jwt_secret_key: SecretStr = Field(min_length=64)
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    access_token_expire_minutes: int = Field(default=15, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
