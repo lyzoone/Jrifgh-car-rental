@@ -337,15 +337,29 @@ async def receive_payment_webhook(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Live payment webhooks are not enabled.",
         )
-    if settings.payment_webhook_secret is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Payment webhook verification is not configured.",
-        )
     if not re.fullmatch(r"[a-z0-9-]{2,30}", provider):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Payment provider not found.",
+        )
+
+    provider_name = provider.lower()
+    # Explicit allowlist: adding a provider requires its own secret and
+    # verification adapter rather than accepting arbitrary URL slugs.
+    secret_settings = {
+        "charipay": getattr(settings, "charipay_webhook_secret", None),
+        "naps": getattr(settings, "naps_webhook_secret", None),
+    }
+    if provider_name not in secret_settings:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment provider not found.",
+        )
+    webhook_secret = secret_settings[provider_name]
+    if webhook_secret is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook verification is not configured for this provider.",
         )
 
     content_length = request.headers.get("content-length")
@@ -365,7 +379,7 @@ async def receive_payment_webhook(
         verify_hmac_sha256_signature(
             raw_body=raw_body,
             signature_header=request.headers.get("x-webhook-signature"),
-            secret=settings.payment_webhook_secret.get_secret_value(),
+            secret=webhook_secret.get_secret_value(),
         )
         event = parse_verified_payment_webhook(raw_body)
     except WebhookSignatureError as exc:
@@ -379,7 +393,6 @@ async def receive_payment_webhook(
             detail=str(exc),
         ) from exc
 
-    provider_name = provider.lower()
     existing_event = db.scalar(
         select(PaymentWebhookEvent)
         .where(
