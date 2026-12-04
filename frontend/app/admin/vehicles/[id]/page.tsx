@@ -1,3 +1,5 @@
+import VehiclePhotoManager from "@/app/components/admin/VehiclePhotoManager";
+
 const detailSections = [
   {
     title: "Vehicle information",
@@ -65,12 +67,7 @@ export default async function AdminVehicleDetailsPage({
           </div>
 
           <aside style={{ display: "grid", gap: "16px" }}>
-            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
-              <h2 style={{ margin: "0 0 12px", color: "#23323a", fontSize: "16px" }}>Vehicle photos</h2>
-              <div style={{ minHeight: "175px", display: "grid", placeItems: "center", background: "#f5f8f8", border: "1px dashed #ccd8db", borderRadius: "4px", color: "#879197", fontSize: "11px", textAlign: "center", padding: "18px" }}>
-                Vehicle photos will appear here when uploaded.
-              </div>
-            </div>
+            <VehiclePhotoManager vehicleId={id} />
             <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
               <h2 style={{ margin: "0 0 12px", color: "#23323a", fontSize: "16px" }}>Management actions</h2>
               <div style={{ display: "grid", gap: "9px" }}>
