@@ -1,0 +1,207 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+
+type Reservation = {
+  id: string;
+  reservation_number: string;
+  vehicle_id: string;
+  pickup_location_id: string;
+  return_location_id: string;
+  pickup_datetime: string;
+  return_datetime: string;
+  rental_days: number;
+  daily_rate: string | number;
+  currency: string;
+  base_amount: string | number;
+  discount_amount: string | number;
+  additional_charges: string | number;
+  tax_amount: string | number;
+  total_price: string | number;
+  reservation_status: string;
+  special_requests?: string | null;
+  created_at: string;
+};
+
+type Vehicle = {
+  id: string;
+  name: string;
+  brand: string;
+  model: string;
+  year?: number | null;
+  transmission: string;
+  fuel_type: string;
+  seats: number;
+  luggage_capacity: number;
+};
+
+type Location = {
+  id: string;
+  name: string;
+  location_type: string;
+  city: string;
+  country: string;
+};
+
+function date(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function money(value: string | number, currency: string) {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value)) + " " + currency;
+}
+
+export default function ReservationDetailsPage() {
+  const params = useParams<{ id: string }>();
+  const [reservation, setReservation] = useState<Reservation | null>(null);
+  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDetails() {
+      try {
+        const response = await fetch(`/api/v1/reservations/${params.id}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (response.status === 401) {
+          throw new Error("Please sign in to view this reservation.");
+        }
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof data.detail === "string" ? data.detail : "Reservation details could not be loaded.");
+        }
+
+        const [vehicleResponse, locationsResponse] = await Promise.all([
+          fetch(`/api/v1/vehicles/${data.vehicle_id}`, { cache: "no-store" }),
+          fetch("/api/v1/locations", { cache: "no-store" }),
+        ]);
+        if (!vehicleResponse.ok || !locationsResponse.ok) {
+          throw new Error("The reservation was found, but its vehicle or location details could not be loaded.");
+        }
+        const [vehicleData, locationData] = await Promise.all([
+          vehicleResponse.json(),
+          locationsResponse.json(),
+        ]);
+
+        if (!cancelled) {
+          setReservation(data as Reservation);
+          setVehicle(vehicleData as Vehicle);
+          setLocations(locationData as Location[]);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Reservation details could not be loaded.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    if (params.id) void loadDetails();
+    return () => { cancelled = true; };
+  }, [params.id]);
+
+  const pickup = locations.find((location) => location.id === reservation?.pickup_location_id);
+  const returned = locations.find((location) => location.id === reservation?.return_location_id);
+
+  return (
+    <main>
+      <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
+        <div className="section-heading">
+          <span className="kicker">CUSTOMER AREA</span>
+          <h2>Reservation Details</h2>
+          <p>Review the vehicle, rental schedule, locations, and price for your reservation.</p>
+        </div>
+
+        <div style={{ maxWidth: "900px", margin: "0 auto" }}>
+          {loading ? (
+            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "28px", textAlign: "center" }}>Loading reservation details...</div>
+          ) : error ? (
+            <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "24px", color: "#963b32" }}>{error}</div>
+          ) : reservation ? (
+            <>
+              <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                  <div>
+                    <span style={{ color: "#718087", fontSize: "12px" }}>Reservation reference</span>
+                    <h3 style={{ margin: "5px 0 0", color: "#17323b", fontSize: "20px" }}>{reservation.reservation_number}</h3>
+                  </div>
+                  <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "7px 13px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
+                </div>
+              </div>
+
+              <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Vehicle</h3>
+                {vehicle ? (
+                  <>
+                    <strong style={{ color: "#263b43" }}>{vehicle.brand} {vehicle.model} — {vehicle.name}</strong>
+                    <div style={{ color: "#66737b", fontSize: "13px", lineHeight: 1.8, marginTop: "8px" }}>
+                      {vehicle.year ? `${vehicle.year} · ` : ""}{vehicle.transmission} · {vehicle.fuel_type} · {vehicle.seats} seats · {vehicle.luggage_capacity} bags
+                    </div>
+                  </>
+                ) : <p>Vehicle information is unavailable.</p>}
+              </div>
+
+              <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Rental schedule and locations</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
+                  <div>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Pick-up date and time</span>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.pickup_datetime)}</strong>
+                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{pickup ? `${pickup.name}, ${pickup.city}, ${pickup.country}` : "Pickup location unavailable"}</p>
+                  </div>
+                  <div>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Return date and time</span>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.return_datetime)}</strong>
+                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{returned ? `${returned.name}, ${returned.city}, ${returned.country}` : "Return location unavailable"}</p>
+                  </div>
+                  <div>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Rental duration</span>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Price breakdown</h3>
+                {[
+                  ["Daily rate", money(reservation.daily_rate, reservation.currency)],
+                  ["Base amount", money(reservation.base_amount, reservation.currency)],
+                  ["Discount", `− ${money(reservation.discount_amount, reservation.currency)}`],
+                  ["Additional charges", money(reservation.additional_charges, reservation.currency)],
+                  ["Tax", money(reservation.tax_amount, reservation.currency)],
+                ].map(([label, value]) => (
+                  <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", color: "#66737b", fontSize: "13px" }}>
+                    <span>{label}</span><span>{value}</span>
+                  </div>
+                ))}
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", borderTop: "1px solid #e3e9eb", marginTop: "8px", paddingTop: "14px", color: "#17323b", fontWeight: 800 }}>
+                  <span>Total</span><span>{money(reservation.total_price, reservation.currency)}</span>
+                </div>
+              </div>
+
+              {reservation.special_requests && (
+                <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "16px" }}>Special requests</h3>
+                  <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>{reservation.special_requests}</p>
+                </div>
+              )}
+            </>
+          ) : null}
+
+          <a href="/my-reservations" style={{ display: "inline-block", marginTop: "8px", color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>← Back to My Reservations</a>
+        </div>
+      </section>
+    </main>
+  );
+}
