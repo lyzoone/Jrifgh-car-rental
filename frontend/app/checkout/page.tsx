@@ -44,19 +44,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function calculateRentalDays(booking: BookingDetails): number | null {
-  if (!booking.pickupDate || !booking.pickupTime || !booking.returnDate || !booking.returnTime) {
-    return null;
-  }
-
-  const pickup = new Date(`${booking.pickupDate}T${booking.pickupTime}:00`);
-  const returned = new Date(`${booking.returnDate}T${booking.returnTime}:00`);
-  const duration = returned.getTime() - pickup.getTime();
-
-  if (!Number.isFinite(duration) || duration <= 0) return null;
-  return Math.max(1, Math.ceil(duration / 86_400_000));
-}
-
 function formatMad(amount: number): string {
   return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)} MAD`;
 }
@@ -120,7 +107,7 @@ export default function CheckoutPage() {
       }
     }
 
-    void loadVehiclePrice();
+    void loadServerQuote();
     return () => { cancelled = true; };
   }, []);
 
