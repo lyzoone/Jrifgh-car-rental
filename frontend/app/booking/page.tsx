@@ -75,7 +75,7 @@ export default function BookingPage() {
       setLoadError("");
       try {
         const [locationsResponse, vehiclesResponse] = await Promise.all([
-          fetch("/api/v1/locations/", { cache: "no-store" }),
+          fetch("/api/v1/locations", { cache: "no-store" }),
           fetch("/api/v1/vehicles/search", { cache: "no-store" }),
         ]);
 
