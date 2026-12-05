@@ -62,6 +62,7 @@ export default function AdminLocationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [batchSaving, setBatchSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -136,6 +137,79 @@ export default function AdminLocationsPage() {
     }
   }
 
+  async function handleAddAirports() {
+    setBatchSaving(true);
+    setError("");
+    setNotice("");
+
+    const airports: LocationForm[] = [
+      { name: "Casablanca Mohammed V Airport", location_type: "Airport", address: "Casablanca Mohammed V International Airport, Morocco", city: "Casablanca", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Rabat-Salé Airport", location_type: "Airport", address: "Rabat-Salé Airport, Morocco", city: "Rabat", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Marrakech Menara Airport", location_type: "Airport", address: "Marrakech Menara Airport, Morocco", city: "Marrakech", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Agadir Al Massira Airport", location_type: "Airport", address: "Agadir Al Massira Airport, Morocco", city: "Agadir", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Fès-Saïs Airport", location_type: "Airport", address: "Fès-Saïs Airport, Morocco", city: "Fes", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Tangier Ibn Battouta Airport", location_type: "Airport", address: "Tangier Ibn Battouta Airport, Morocco", city: "Tangier", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+      { name: "Ouarzazate Airport", location_type: "Airport", address: "Ouarzazate Airport, Morocco", city: "Ouarzazate", country: "Morocco", pickup_available: true, return_available: true, meeting_instructions: "" },
+    ];
+
+    try {
+      const listResponse = await fetch("/api/v1/admin/locations", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!listResponse.ok) {
+        throw new Error(listResponse.status === 401 || listResponse.status === 403
+          ? "Your Admin session has expired. Sign in again and retry."
+          : `Could not check saved locations (HTTP ${listResponse.status}).`);
+      }
+
+      const saved: Location[] = await listResponse.json();
+      const existingNames = new Set(saved.map((item) => item.name.trim().toLowerCase()));
+      const created: Location[] = [];
+      const skipped: string[] = [];
+
+      for (const airport of airports) {
+        if (existingNames.has(airport.name.toLowerCase())) {
+          skipped.push(airport.name);
+          continue;
+        }
+
+        const response = await fetch("/api/v1/admin/locations", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(airport),
+        });
+
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          const detail = result?.detail;
+          throw new Error(
+            `Could not add ${airport.name}: ${typeof detail === "string" ? detail : `HTTP ${response.status}`}. ${created.length} airport(s) were added before this error.`,
+          );
+        }
+
+        const newLocation: Location = await response.json();
+        created.push(newLocation);
+        existingNames.add(airport.name.toLowerCase());
+      }
+
+      setLocations([...created, ...saved]);
+      const addedMessage = created.length
+        ? `${created.length} airport location(s) added to PostgreSQL`
+        : "No new airport locations were needed";
+      const skippedMessage = skipped.length
+        ? `; already present: ${skipped.join(", ")}`
+        : "";
+      setNotice(addedMessage + skippedMessage + ".");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add airport locations.");
+      await loadLocations();
+    } finally {
+      setBatchSaving(false);
+    }
+  }
+
   const counts = useMemo(() => ({
     offices: locations.filter((item) => item.location_type === "Office").length,
     airports: locations.filter((item) => item.location_type === "Airport").length,
@@ -153,9 +227,14 @@ export default function AdminLocationsPage() {
             <h1 style={{ margin: "0 0 8px", color: "#1d2730", fontSize: "clamp(30px, 4vw, 40px)", letterSpacing: "-1px" }}>Manage Locations</h1>
             <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>Manage approved office, airport, pickup, and return locations.</p>
           </div>
-          <button type="button" onClick={() => { setShowForm((value) => !value); setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
-            {showForm ? "CLOSE FORM" : "+ ADD LOCATION"}
-          </button>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <button type="button" onClick={handleAddAirports} disabled={batchSaving || loading} style={{ border: "1px solid #087c8b", borderRadius: "3px", padding: "13px 17px", background: "#fff", color: "#087c8b", fontSize: "10px", fontWeight: 800, cursor: batchSaving || loading ? "wait" : "pointer" }}>
+              {batchSaving ? "ADDING AIRPORTS..." : "ADD SEVEN AIRPORTS"}
+            </button>
+            <button type="button" onClick={() => { setShowForm((value) => !value); setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
+              {showForm ? "CLOSE FORM" : "+ ADD LOCATION"}
+            </button>
+          </div>
         </div>
 
         {notice && <p role="status" style={{ padding: "13px 15px", background: "#edf8f1", border: "1px solid #cce8d5", color: "#23633b", borderRadius: "4px", fontSize: "12px" }}>{notice}</p>}
