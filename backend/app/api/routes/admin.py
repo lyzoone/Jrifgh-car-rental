@@ -39,7 +39,7 @@ def get_dashboard_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Admin")),
 ):
-    """Return current fleet, customer, reservation, payment, and revenue totals."""
+    """Return live fleet, customer, reservation, payment, and revenue totals."""
 
     from collections import defaultdict
     from decimal import Decimal
@@ -52,6 +52,12 @@ def get_dashboard_summary(
 
     total_vehicles = db.scalar(select(func.count()).select_from(Vehicle)) or 0
     total_customers = db.scalar(select(func.count()).select_from(Customer)) or 0
+    registered_accounts = db.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.customer_id.is_not(None))
+    ) or 0
+    guest_profiles = max(total_customers - registered_accounts, 0)
     total_reservations = db.scalar(select(func.count()).select_from(Reservation)) or 0
     total_payments = db.scalar(select(func.count()).select_from(Payment)) or 0
 
@@ -96,19 +102,39 @@ def get_dashboard_summary(
         for currency, amount in sorted(revenue_totals.items())
     ]
 
-    recent_records = db.scalars(
-        select(Reservation)
+    recent_rows = db.execute(
+        select(
+            Reservation,
+            Customer.first_name,
+            Customer.last_name,
+            Vehicle.name,
+        )
+        .join(Customer, Customer.id == Reservation.customer_id)
+        .join(Vehicle, Vehicle.id == Reservation.vehicle_id)
         .order_by(Reservation.created_at.desc(), Reservation.id.desc())
         .limit(5)
     ).all()
     recent_reservations = [
-        DashboardRecentReservation.model_validate(record)
-        for record in recent_records
+        DashboardRecentReservation(
+            id=reservation.id,
+            reservation_number=reservation.reservation_number,
+            customer_id=reservation.customer_id,
+            customer_name=f"{first_name} {last_name}",
+            vehicle_id=reservation.vehicle_id,
+            vehicle_name=vehicle_name,
+            reservation_status=reservation.reservation_status,
+            total_price=reservation.total_price,
+            currency=reservation.currency,
+            created_at=reservation.created_at,
+        )
+        for reservation, first_name, last_name, vehicle_name in recent_rows
     ]
 
     return AdminDashboardSummary(
         total_vehicles=total_vehicles,
         total_customers=total_customers,
+        registered_accounts=registered_accounts,
+        guest_profiles=guest_profiles,
         total_reservations=total_reservations,
         total_payments=total_payments,
         pending_reservations=reservation_status_counts.get("Pending", 0),
