@@ -6,6 +6,7 @@ from app.api.routes.reservations import router as reservations_router
 from app.api.routes.customers import router as customers_router
 from app.api.routes.payments import router as payments_router
 from app.api.routes.vehicles import router as vehicles_router
+from app.api.routes.locations import router as locations_router
 
 
 app = FastAPI(title="JRIFGH API")
@@ -18,6 +19,11 @@ def home():
 
 app.include_router(
     vehicles_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    locations_router,
     prefix="/api/v1",
 )
 
