@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from pydantic import (
@@ -21,8 +22,10 @@ ReservationStatus = Literal[
 
 
 def validate_timezone(value: datetime) -> datetime:
+    # Naive booking form values represent local time in Morocco.
+    # Explicit offsets from API clients are preserved.
     if value.utcoffset() is None:
-        raise ValueError("Datetime must include a timezone")
+        return value.replace(tzinfo=ZoneInfo("Africa/Casablanca"))
     return value
 
 
@@ -128,3 +131,16 @@ class ReservationStatusHistoryRead(BaseModel):
     changed_by_user_id: UUID | None
     change_reason: str | None
     created_at: datetime
+
+
+class ReservationQuote(BaseModel):
+    """Server-calculated rental quote; requesting one does not create a reservation."""
+
+    rental_days: int
+    daily_rate: Decimal
+    currency: str
+    base_amount: Decimal
+    discount_amount: Decimal
+    additional_charges: Decimal
+    tax_amount: Decimal
+    total_price: Decimal
