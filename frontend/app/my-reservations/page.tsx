@@ -101,6 +101,14 @@ export default function MyReservationsPage() {
                     <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Duration</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong></div>
                     <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Total</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatPrice(reservation.total_price, reservation.currency)}</strong></div>
                   </div>
+                  <div style={{ marginTop: "18px", borderTop: "1px solid #edf0f1", paddingTop: "14px" }}>
+                    <a
+                      href={`/my-reservations/${reservation.id}`}
+                      style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}
+                    >
+                      View Reservation Details →
+                    </a>
+                  </div>
                 </article>
               ))}
             </div>
