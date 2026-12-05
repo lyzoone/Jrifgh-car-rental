@@ -18,7 +18,9 @@ class DashboardRecentReservation(BaseModel):
     id: UUID
     reservation_number: str
     customer_id: UUID
+    customer_name: str
     vehicle_id: UUID
+    vehicle_name: str
     reservation_status: str
     total_price: Decimal
     currency: str
@@ -28,6 +30,8 @@ class DashboardRecentReservation(BaseModel):
 class AdminDashboardSummary(BaseModel):
     total_vehicles: int
     total_customers: int
+    registered_accounts: int
+    guest_profiles: int
     total_reservations: int
     total_payments: int
     pending_reservations: int
