@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_role
 from app.db.session import get_db
 from app.models import (
+    Customer,
     Location,
     PricingRule,
     Reservation,
@@ -20,7 +21,7 @@ from app.models import (
     User,
     Vehicle,
 )
-from app.schemas.reservation import ReservationCreate, ReservationQuote, ReservationRead, ReservationStatusHistoryRead
+from app.schemas.reservation import GuestReservationCreate, GuestReservationResponse, ReservationCreate, ReservationQuote, ReservationRead, ReservationStatusHistoryRead
 
 
 router = APIRouter(prefix="/reservations", tags=["Reservations"])
@@ -113,6 +114,103 @@ def _calculate_pricing(db: Session, reservation: Reservation) -> None:
                 rule_name_snapshot=rule.name,
             )
         )
+
+
+@router.post(
+    "/guest",
+    response_model=GuestReservationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_guest_reservation(
+    data: GuestReservationCreate,
+    db: Session = Depends(get_db),
+):
+    """Create a pending reservation for a guest without creating a login account."""
+    vehicle = db.scalar(
+        select(Vehicle).where(Vehicle.id == data.vehicle_id).with_for_update()
+    )
+    if vehicle is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
+    if vehicle.availability_status != "Available":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This vehicle is not currently available.")
+
+    pickup_location = db.get(Location, data.pickup_location_id)
+    return_location = db.get(Location, data.return_location_id)
+    if pickup_location is None or not pickup_location.is_active or not pickup_location.pickup_available:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Pickup location is unavailable.")
+    if return_location is None or not return_location.is_active or not return_location.return_available:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Return location is unavailable.")
+
+    overlap = db.scalar(
+        select(Reservation.id).where(
+            Reservation.vehicle_id == vehicle.id,
+            Reservation.reservation_status == "Confirmed",
+            Reservation.pickup_datetime < data.return_datetime,
+            Reservation.return_datetime > data.pickup_datetime,
+        ).limit(1)
+    )
+    if overlap is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This vehicle is already reserved for the selected period.")
+
+    duration = (
+        data.return_datetime.astimezone(timezone.utc)
+        - data.pickup_datetime.astimezone(timezone.utc)
+    ).total_seconds()
+    rental_days = max(1, math.ceil(duration / 86400))
+    daily_rate = Decimal(vehicle.daily_rate).quantize(Decimal("0.01"))
+    base_amount = (daily_rate * rental_days).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    name_parts = data.full_name.strip().split(maxsplit=1)
+    if len(name_parts) < 2:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Please enter your first and last name.")
+    customer = Customer(
+        first_name=name_parts[0],
+        last_name=name_parts[1],
+        email=str(data.email).strip().lower(),
+        phone=data.phone.strip(),
+    )
+    reservation = Reservation(
+        reservation_number=f"JR-{secrets.token_hex(6).upper()}",
+        customer=customer,
+        vehicle_id=vehicle.id,
+        pickup_location_id=pickup_location.id,
+        return_location_id=return_location.id,
+        pickup_datetime=data.pickup_datetime,
+        return_datetime=data.return_datetime,
+        rental_days=rental_days,
+        daily_rate=daily_rate,
+        currency="MAD",
+        base_amount=base_amount,
+        discount_amount=Decimal("0.00"),
+        additional_charges=Decimal("0.00"),
+        tax_amount=Decimal("0.00"),
+        total_price=base_amount,
+        reservation_status="Pending",
+        special_requests=data.special_requests,
+    )
+    db.add(reservation)
+    try:
+        db.flush()
+        _calculate_pricing(db, reservation)
+        db.add(ReservationStatusHistory(
+            reservation_id=reservation.id,
+            old_status=None,
+            new_status="Pending",
+            changed_by_user_id=None,
+            change_reason="Guest reservation submitted; awaiting payment and confirmation.",
+        ))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The reservation could not be created because the booking details changed. Please request a new quote.")
+    db.refresh(reservation)
+    return {
+        "message": "Your reservation request was received. It is pending payment and confirmation.",
+        "reservation_number": reservation.reservation_number,
+        "reservation_status": reservation.reservation_status,
+        "total_price": reservation.total_price,
+        "currency": reservation.currency,
+    }
 
 
 @router.post(
