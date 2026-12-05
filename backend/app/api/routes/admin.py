@@ -10,6 +10,7 @@ from app.api.deps import require_role
 from app.db.session import get_db
 from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
+from app.schemas.admin import AdminCustomerRead
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
 from app.schemas.refund import RefundRead
@@ -120,18 +121,30 @@ def get_dashboard_summary(
 
 @router.get(
     "/customers",
-    response_model=list[CustomerRead],
+    response_model=list[AdminCustomerRead],
     status_code=status.HTTP_200_OK,
 )
 def get_all_customers(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Admin")),
 ):
-    """Return all registered customer profiles."""
+    """Return customer profiles and identify which have a registered login account."""
 
-    statement = select(Customer).order_by(Customer.created_at.desc())
-    customers = db.scalars(statement).all()
-    return customers
+    statement = (
+        select(Customer, User.created_at)
+        .outerjoin(User, User.customer_id == Customer.id)
+        .order_by(Customer.created_at.desc())
+    )
+    rows = db.execute(statement).all()
+
+    return [
+        {
+            **CustomerRead.model_validate(customer).model_dump(),
+            "is_registered": account_created_at is not None,
+            "account_created_at": account_created_at,
+        }
+        for customer, account_created_at in rows
+    ]
 
 
 @router.get(
