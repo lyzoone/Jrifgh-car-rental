@@ -16,6 +16,7 @@ from app.models import (
     Reservation,
     ReservationStatusHistory,
     User,
+    Vehicle,
 )
 from app.services.payment_webhooks import (
     WebhookPayloadError,
@@ -77,6 +78,39 @@ def _require_sandbox_provider() -> SandboxPaymentProvider:
             detail="Sandbox payment endpoints are not available.",
         )
     return provider
+
+
+def _ensure_vehicle_available_for_confirmation(
+    db: Session, reservation: Reservation
+) -> None:
+    """Serialize confirmation per vehicle and recheck confirmed booking conflicts."""
+    vehicle = db.scalar(
+        select(Vehicle)
+        .where(Vehicle.id == reservation.vehicle_id)
+        .with_for_update()
+    )
+    if vehicle is None or vehicle.availability_status != "Available":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The vehicle is no longer available for this reservation.",
+        )
+
+    overlapping_reservation = db.scalar(
+        select(Reservation.id)
+        .where(
+            Reservation.vehicle_id == reservation.vehicle_id,
+            Reservation.id != reservation.id,
+            Reservation.reservation_status == "Confirmed",
+            Reservation.pickup_datetime < reservation.return_datetime,
+            Reservation.return_datetime > reservation.pickup_datetime,
+        )
+        .limit(1)
+    )
+    if overlapping_reservation is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The vehicle has already been confirmed for an overlapping reservation. This payment cannot confirm this booking.",
+        )
 
 
 def _checkout_response(
@@ -293,6 +327,8 @@ def complete_sandbox_payment(
             detail="The reservation is no longer pending and cannot be confirmed by this payment.",
         )
 
+    _ensure_vehicle_available_for_confirmation(db, reservation)
+
     old_status = reservation.reservation_status
     payment.payment_status = provider_result.payment_status
     payment.transaction_reference = provider_result.transaction_reference
@@ -497,6 +533,10 @@ async def receive_payment_webhook(
     if event.payment_status == "Paid":
         if reservation.reservation_status != "Pending":
             reject_event("Reservation is not pending and cannot be confirmed.", 409)
+        try:
+            _ensure_vehicle_available_for_confirmation(db, reservation)
+        except HTTPException as exc:
+            reject_event(str(exc.detail), exc.status_code)
         old_status = reservation.reservation_status
         payment.payment_status = "Paid"
         payment.transaction_reference = event.transaction_reference
