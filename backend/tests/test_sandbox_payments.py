@@ -253,6 +253,30 @@ def test_sandbox_success_marks_payment_paid_and_confirms_reservation(
     assert history.change_reason == "Sandbox payment simulated successfully."
 
 
+def test_sandbox_success_rejects_vehicle_already_confirmed_for_overlap(
+    client, payment_setup, db_session
+):
+    authenticate(client, payment_setup["user"])
+    checkout = start_checkout(client, payment_setup["reservation"])
+    payment_id = checkout.json()["payment_id"]
+
+    # Simulate another customer confirming the same vehicle and time first.
+    payment_setup["other_reservation"].reservation_status = "Confirmed"
+    db_session.flush()
+
+    response = client.post(
+        f"/api/v1/payments/{payment_id}/sandbox/complete",
+        json={"outcome": "success"},
+    )
+
+    assert response.status_code == 409
+    assert "overlapping reservation" in response.json()["detail"]
+    db_session.refresh(payment_setup["reservation"])
+    assert payment_setup["reservation"].reservation_status == "Pending"
+    payment = db_session.get(Payment, payment_id)
+    assert payment.payment_status == "Pending"
+
+
 def test_sandbox_failure_does_not_confirm_reservation(
     client, payment_setup, db_session
 ):
