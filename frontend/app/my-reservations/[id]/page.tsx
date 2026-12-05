@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 type Reservation = {
@@ -58,7 +58,7 @@ function money(value: string | number, currency: string) {
   }).format(Number(value)) + " " + currency;
 }
 
-export default function ReservationDetailsPage() {
+function ReservationDetailsContent() {
   const params = useParams<{ id: string }>();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -203,5 +203,22 @@ export default function ReservationDetailsPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+
+export default function ReservationDetailsPage() {
+  return (
+    <Suspense fallback={
+      <main>
+        <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
+          <div style={{ maxWidth: "900px", margin: "0 auto", padding: "28px", textAlign: "center" }}>
+            Loading reservation details...
+          </div>
+        </section>
+      </main>
+    }>
+      <ReservationDetailsContent />
+    </Suspense>
   );
 }
