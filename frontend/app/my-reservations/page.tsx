@@ -1,4 +1,65 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Reservation = {
+  id: string;
+  reservation_number: string;
+  pickup_datetime: string;
+  return_datetime: string;
+  rental_days: number;
+  total_price: string | number;
+  currency: string;
+  reservation_status: "Pending" | "Confirmed" | "Cancelled" | "Completed";
+};
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function formatPrice(value: string | number, currency: string) {
+  return `${new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value))} ${currency}`;
+}
+
 export default function MyReservationsPage() {
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadReservations() {
+      try {
+        const response = await fetch("/api/v1/reservations/me", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (response.status === 401) {
+          throw new Error("Please sign in to view your reservations.");
+        }
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof result.detail === "string" ? result.detail : "Your reservations could not be loaded.");
+        }
+        if (!cancelled) setReservations(result as Reservation[]);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Your reservations could not be loaded.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadReservations();
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
@@ -9,45 +70,48 @@ export default function MyReservationsPage() {
         </div>
 
         <div style={{ maxWidth: "1050px", margin: "0 auto" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "20px" }}>
-            <SummaryCard title="Upcoming Reservations" description="Your confirmed future car rentals will appear here." />
-            <SummaryCard title="Past Reservations" description="Review completed rentals and your previous bookings." />
-            <SummaryCard title="Reservation Requests" description="Track requests that are waiting for confirmation." />
-          </div>
-
-          <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center" }}>
-            <h3 style={{ margin: "0 0 9px", color: "#17323b", fontSize: "18px" }}>No reservations to display</h3>
-            <p style={{ maxWidth: "560px", margin: "0 auto", color: "#66737b", fontSize: "13px", lineHeight: 1.7 }}>
-              Once you sign in and make a reservation, your booking details and reservation status will appear here.
-            </p>
-            <a href="/our-fleet" className="primary-btn" style={{ display: "inline-block", marginTop: "18px" }}>
-              Explore Our Fleet
-            </a>
-          </div>
+          {loading ? (
+            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center", color: "#66737b" }}>
+              Loading your reservations...
+            </div>
+          ) : error ? (
+            <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center" }}>
+              <p style={{ color: "#963b32", margin: "0 0 14px" }}>{error}</p>
+              <a href="/sign-in" className="primary-btn" style={{ display: "inline-block" }}>Sign In</a>
+            </div>
+          ) : reservations.length === 0 ? (
+            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center" }}>
+              <h3 style={{ margin: "0 0 9px", color: "#17323b", fontSize: "18px" }}>No reservations to display</h3>
+              <p style={{ maxWidth: "560px", margin: "0 auto", color: "#66737b", fontSize: "13px", lineHeight: 1.7 }}>
+                You do not have any reservations linked to this account yet. Reservations submitted as a guest are not automatically linked to a login account.
+              </p>
+              <a href="/booking" className="primary-btn" style={{ display: "inline-block", marginTop: "18px" }}>Make a Reservation</a>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: "14px" }}>
+              {reservations.map((reservation) => (
+                <article key={reservation.id} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                    <h3 style={{ margin: 0, color: "#17323b", fontSize: "17px" }}>{reservation.reservation_number}</h3>
+                    <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "6px 12px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "14px", marginTop: "18px" }}>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Pick-up</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.pickup_datetime)}</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Return</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.return_datetime)}</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Duration</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Total</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatPrice(reservation.total_price, reservation.currency)}</strong></div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
 
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginTop: "20px" }}>
-            <a href="/my-account" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>
-              ← Back to My Account
-            </a>
-            <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>
-              Sign In
-            </a>
+            <a href="/my-account" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>← Back to My Account</a>
+            <a href="/our-fleet" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>Explore Our Fleet</a>
           </div>
         </div>
-
-        <p style={{ maxWidth: "720px", margin: "18px auto 0", fontSize: "12px", lineHeight: 1.7, color: "#66737b", textAlign: "center" }}>
-          This page is a layout only. Reservation records and status updates will be connected after customer authentication and the FastAPI backend are implemented.
-        </p>
       </section>
     </main>
-  );
-}
-
-function SummaryCard({ title, description }: { title: string; description: string }) {
-  return (
-    <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
-      <h3 style={{ margin: "0 0 9px", color: "#17323b", fontSize: "15px" }}>{title}</h3>
-      <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>{description}</p>
-    </div>
   );
 }
