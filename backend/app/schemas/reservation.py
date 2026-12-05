@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from pydantic import EmailStr
 from zoneinfo import ZoneInfo
 from uuid import UUID
 
@@ -144,3 +145,36 @@ class ReservationQuote(BaseModel):
     additional_charges: Decimal
     tax_amount: Decimal
     total_price: Decimal
+
+
+class GuestReservationCreate(BaseModel):
+    """Contact and booking details for a reservation without an account."""
+    model_config = ConfigDict(extra="forbid")
+    full_name: str = Field(min_length=2, max_length=200)
+    email: EmailStr
+    phone: str = Field(min_length=5, max_length=30)
+    vehicle_id: UUID
+    pickup_location_id: UUID
+    return_location_id: UUID
+    pickup_datetime: datetime
+    return_datetime: datetime
+    special_requests: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("pickup_datetime", "return_datetime")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        return validate_timezone(value)
+
+    @model_validator(mode="after")
+    def validate_rental_period(self):
+        if self.return_datetime <= self.pickup_datetime:
+            raise ValueError("Return datetime must be after pickup datetime")
+        return self
+
+
+class GuestReservationResponse(BaseModel):
+    message: str
+    reservation_number: str
+    reservation_status: ReservationStatus
+    total_price: Decimal
+    currency: str
