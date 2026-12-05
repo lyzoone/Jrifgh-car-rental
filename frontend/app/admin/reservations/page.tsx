@@ -151,7 +151,7 @@ export default function AdminReservationsPage() {
                 return (
                   <article key={reservation.id} style={{ border: "1px solid #e3e9eb", borderRadius: "5px", padding: "17px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", alignItems: "center", marginBottom: "13px" }}>
-                      <strong style={{ color: "#174c58", fontSize: "14px" }}>{reservation.reservation_number}</strong>
+                      <a href={`/admin/reservations/${reservation.id}`} style={{ color: "#174c58", fontSize: "14px", fontWeight: 800, textDecoration: "none" }}>{reservation.reservation_number} · VIEW DETAILS →</a>
                       <span style={{ background: reservation.reservation_status === "Pending" ? "#fff5df" : "#eaf5f6", color: reservation.reservation_status === "Pending" ? "#8a5b22" : "#087c8b", padding: "6px 9px", borderRadius: "3px", fontSize: "10px", fontWeight: 800 }}>{reservation.reservation_status}</span>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px", color: "#526970", fontSize: "12px", lineHeight: 1.7 }}>
