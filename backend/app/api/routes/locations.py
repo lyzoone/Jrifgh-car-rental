@@ -24,6 +24,7 @@ class PublicLocationRead(BaseModel):
     return_available: bool
 
 
+@router.get("", response_model=list[PublicLocationRead])
 @router.get("/", response_model=list[PublicLocationRead])
 def list_public_locations(db: Session = Depends(get_db)):
     """List active locations and customer-facing pickup/return availability."""
