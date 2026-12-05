@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 
 type BookingDetails = {
+  pickupLocationId: string;
   pickupLocation: string;
+  returnLocationId: string;
   returnLocation: string;
   pickupDate: string;
   pickupTime: string;
@@ -17,8 +19,15 @@ type BookingDetails = {
   notes: string;
 };
 
-type VehiclePrice = {
+type ReservationQuote = {
+  rental_days: number;
   daily_rate: string | number;
+  currency: string;
+  base_amount: string | number;
+  discount_amount: string | number;
+  additional_charges: string | number;
+  tax_amount: string | number;
+  total_price: string | number;
 };
 
 const panelStyle = {
@@ -54,7 +63,7 @@ function formatMad(amount: number): string {
 
 export default function CheckoutPage() {
   const [booking, setBooking] = useState<BookingDetails | null>(null);
-  const [dailyRate, setDailyRate] = useState<number | null>(null);
+  const [quote, setQuote] = useState<ReservationQuote | null>(null);
   const [priceError, setPriceError] = useState("");
   const [loadingPrice, setLoadingPrice] = useState(false);
 
@@ -72,22 +81,38 @@ export default function CheckoutPage() {
 
     setBooking(parsed);
 
-    if (!parsed.vehicleId) {
-      setPriceError("The selected vehicle could not be identified. Please return to the booking page and select it again.");
+    if (!parsed.vehicleId || !parsed.pickupLocationId || !parsed.returnLocationId ||
+        !parsed.pickupDate || !parsed.pickupTime || !parsed.returnDate || !parsed.returnTime) {
+      setPriceError("Some booking details are missing. Please return to the booking page and check your selections.");
       return;
     }
 
     let cancelled = false;
-    async function loadVehiclePrice() {
+    async function loadServerQuote() {
       setLoadingPrice(true);
       setPriceError("");
       try {
-        const response = await fetch(`/api/v1/vehicles/${encodeURIComponent(parsed.vehicleId)}`, { cache: "no-store" });
-        if (!response.ok) throw new Error("The selected vehicle's price could not be loaded.");
-        const vehicle = await response.json() as VehiclePrice;
-        const rate = Number(vehicle.daily_rate);
-        if (!Number.isFinite(rate) || rate < 0) throw new Error("The selected vehicle has an invalid daily rate.");
-        if (!cancelled) setDailyRate(rate);
+        const response = await fetch("/api/v1/reservations/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            vehicle_id: parsed.vehicleId,
+            pickup_location_id: parsed.pickupLocationId,
+            return_location_id: parsed.returnLocationId,
+            pickup_datetime: `${parsed.pickupDate}T${parsed.pickupTime}:00`,
+            return_datetime: `${parsed.returnDate}T${parsed.returnTime}:00`,
+            special_requests: parsed.notes || null,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          const detail = typeof result.detail === "string"
+            ? result.detail
+            : "The booking could not be priced. Please review your dates and selections.";
+          throw new Error(detail);
+        }
+        if (!cancelled) setQuote(result as ReservationQuote);
       } catch (error) {
         if (!cancelled) setPriceError(error instanceof Error ? error.message : "The rental estimate could not be calculated.");
       } finally {
@@ -99,8 +124,6 @@ export default function CheckoutPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const rentalDays = booking ? calculateRentalDays(booking) : null;
-  const estimatedBase = dailyRate !== null && rentalDays !== null ? dailyRate * rentalDays : null;
   const dateTime = (date: string, time: string) => date ? `${date} · ${time || "Time not selected"}` : "Not provided";
 
   return (
@@ -109,7 +132,7 @@ export default function CheckoutPage() {
         <span className="kicker">ONE STEP CLOSER TO YOUR JOURNEY</span>
         <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>Review Your Reservation</h1>
         <p style={{ maxWidth: "650px", margin: "0 auto", color: "#61747b", lineHeight: 1.7 }}>
-          Check your details and estimated rental price before continuing. No reservation or payment is submitted in this preview.
+          Check your details and the price calculated by JRIFGH before continuing. Requesting a quote does not create a reservation or take payment.
         </p>
       </section>
 
@@ -159,27 +182,30 @@ export default function CheckoutPage() {
             <aside style={panelStyle}>
               <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>Price summary</h2>
               {loadingPrice ? (
-                <p style={{ color: "#718087", fontSize: "13px" }}>Loading vehicle rate...</p>
+                <p style={{ color: "#718087", fontSize: "13px" }}>Calculating your quote using JRIFGH pricing...</p>
               ) : priceError ? (
                 <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{priceError}</p>
               ) : (
                 <>
-                  <DetailRow label="Daily vehicle rate" value={dailyRate !== null ? formatMad(dailyRate) : "Unavailable"} />
-                  <DetailRow label="Rental duration" value={rentalDays !== null ? `${rentalDays} day${rentalDays === 1 ? "" : "s"}` : "Check your dates and times"} />
-                  <DetailRow label="Base rental estimate" value={estimatedBase !== null ? formatMad(estimatedBase) : "Unavailable"} />
+                  <DetailRow label="Daily vehicle rate" value={quote ? formatMad(Number(quote.daily_rate)) : "Unavailable"} />
+                  <DetailRow label="Rental duration" value={quote ? `${quote.rental_days} day${quote.rental_days === 1 ? "" : "s"}` : "Unavailable"} />
+                  <DetailRow label="Base rental" value={quote ? formatMad(Number(quote.base_amount)) : "Unavailable"} />
+                  <DetailRow label="Discounts" value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
+                  <DetailRow label="Additional charges" value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
+                  <DetailRow label="Taxes" value={quote ? formatMad(Number(quote.tax_amount)) : "Unavailable"} />
                 </>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "20px 0 8px", color: "#123c49" }}>
                 <strong>Estimated total</strong>
-                <strong style={{ fontSize: "20px" }}>{estimatedBase !== null ? formatMad(estimatedBase) : "Not available"}</strong>
+                <strong style={{ fontSize: "20px" }}>{quote ? formatMad(Number(quote.total_price)) : "Not available"}</strong>
               </div>
               <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>
-                This is a base rental estimate only. Applicable discounts, additional charges, taxes, and pickup or delivery fees must be confirmed before a final quote.
+                This quote is calculated by the JRIFGH server using the current vehicle rate and active pricing rules. Any separately agreed pickup or delivery fee is not included unless configured as a pricing rule.
               </p>
               <button type="button" disabled style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: "#a9c2c7", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: "not-allowed" }}>
                 Confirm & Pay — Coming Soon
               </button>
-              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>This is a preview. No reservation or payment will be submitted.</p>
+              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>A quote is not a reservation. No payment has been taken.</p>
             </aside>
           </div>
         )}
