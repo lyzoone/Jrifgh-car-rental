@@ -239,6 +239,7 @@ export default function CheckoutPage() {
                 <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "9px", padding: "16px", marginTop: "14px" }}>
                   <strong style={{ display: "block", color: "#17633b", marginBottom: "7px" }}>Reservation request received</strong>
                   <span style={{ display: "block", color: "#315b43", fontSize: "13px" }}>Reference: <strong>{reservationResult.reservation_number}</strong></span>
+                  <span style={{ display: "block", color: "#315b43", fontSize: "13px", marginTop: "5px" }}>Recorded total: <strong>{formatMad(Number(reservationResult.total_price))}</strong></span>
                   <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>Status: Pending — payment and final confirmation are not complete.</span>
                 </div>
               ) : (
