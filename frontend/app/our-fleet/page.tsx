@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getVehicles, type Vehicle } from "../../lib/vehicles";
+import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../../lib/vehicles";
 
 export default function OurFleetPage() {
   return (
@@ -55,14 +55,15 @@ async function FleetVehicles() {
         const primaryPhoto =
           vehicle.photos?.find((photo) => photo.is_primary) ??
           vehicle.photos?.[0];
+        const fallbackPhoto = getVehicleFallbackImages(vehicle)[0];
 
         return (
           <article className="car-card" key={vehicle.id}>
-            {primaryPhoto ? (
+            {primaryPhoto || fallbackPhoto ? (
               <img
                 className="car-image"
-                src={primaryPhoto.image_url}
-                alt={primaryPhoto.alt_text || vehicle.name}
+                src={primaryPhoto?.image_url ?? fallbackPhoto}
+                alt={primaryPhoto?.alt_text || vehicle.name}
                 style={{ width: "100%", objectFit: "cover" }}
               />
             ) : (
