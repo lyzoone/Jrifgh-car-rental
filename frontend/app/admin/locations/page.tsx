@@ -1,22 +1,148 @@
-const locationTypes = [
-  {
-    title: "Rental offices",
-    description: "Manage office addresses where customers can collect or return a vehicle.",
-    columns: ["LOCATION", "CITY", "ADDRESS", "PICKUP / RETURN", "STATUS"],
-  },
-  {
-    title: "Airport locations",
-    description: "Manage airport handover points and the instructions customers need for delivery or collection.",
-    columns: ["AIRPORT", "CITY", "MEETING POINT", "SERVICE", "STATUS"],
-  },
-  {
-    title: "Other handover locations",
-    description: "Manage any additional approved pickup or return locations offered to customers.",
-    columns: ["LOCATION", "CITY", "ADDRESS / MEETING POINT", "SERVICE", "STATUS"],
-  },
-];
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+type Location = {
+  id: string;
+  name: string;
+  location_type: "Office" | "Airport" | "Other";
+  address: string;
+  city: string;
+  country: string;
+  pickup_available: boolean;
+  return_available: boolean;
+  is_active: boolean;
+  meeting_instructions: string | null;
+};
+
+type LocationForm = {
+  name: string;
+  location_type: Location["location_type"];
+  address: string;
+  city: string;
+  country: string;
+  pickup_available: boolean;
+  return_available: boolean;
+  meeting_instructions: string;
+};
+
+const emptyForm: LocationForm = {
+  name: "",
+  location_type: "Office",
+  address: "",
+  city: "",
+  country: "Morocco",
+  pickup_available: true,
+  return_available: true,
+  meeting_instructions: "",
+};
+
+const fieldStyle: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  border: "1px solid #d8e2e4",
+  borderRadius: "4px",
+  padding: "11px 12px",
+  color: "#263740",
+  background: "#fff",
+  fontSize: "13px",
+};
+
+const labelStyle: React.CSSProperties = {
+  display: "grid",
+  gap: "6px",
+  color: "#43535b",
+  fontSize: "11px",
+  fontWeight: 700,
+};
 
 export default function AdminLocationsPage() {
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [form, setForm] = useState<LocationForm>(emptyForm);
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadLocations = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/admin/locations", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Please sign in with an administrator account to manage locations.");
+        }
+        throw new Error(`Could not load locations (HTTP ${response.status}).`);
+      }
+      setLocations(await response.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load locations.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLocations();
+  }, [loadLocations]);
+
+  function updateField<K extends keyof LocationForm>(key: K, value: LocationForm[K]) {
+    setForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch("/api/v1/admin/locations", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          name: form.name.trim(),
+          address: form.address.trim(),
+          city: form.city.trim(),
+          country: form.country.trim(),
+          meeting_instructions: form.meeting_instructions.trim() || null,
+        }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        const detail = result?.detail;
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : `Location could not be saved (HTTP ${response.status}). Check the fields and try again.`,
+        );
+      }
+      const created: Location = await response.json();
+      setLocations((previous) => [created, ...previous]);
+      setForm(emptyForm);
+      setShowForm(false);
+      setNotice(`${created.name} was saved to PostgreSQL.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Location could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const counts = useMemo(() => ({
+    offices: locations.filter((item) => item.location_type === "Office").length,
+    airports: locations.filter((item) => item.location_type === "Airport").length,
+    other: locations.filter((item) => item.location_type === "Other").length,
+    active: locations.filter((item) => item.is_active).length,
+  }), [locations]);
+
   return (
     <main style={{ background: "#f5f8f8", minHeight: "75vh", padding: "48px 7% 76px" }}>
       <div style={{ maxWidth: "1180px", margin: "0 auto" }}>
@@ -25,68 +151,83 @@ export default function AdminLocationsPage() {
           <div>
             <span className="kicker">ADMINISTRATION</span>
             <h1 style={{ margin: "0 0 8px", color: "#1d2730", fontSize: "clamp(30px, 4vw, 40px)", letterSpacing: "-1px" }}>Manage Locations</h1>
-            <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>Manage office, airport, pickup, and vehicle return locations.</p>
+            <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>Manage approved office, airport, pickup, and return locations.</p>
           </div>
-          <button type="button" disabled style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#a9c5c9", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "not-allowed" }}>+ ADD LOCATION</button>
+          <button type="button" onClick={() => { setShowForm((value) => !value); setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
+            {showForm ? "CLOSE FORM" : "+ ADD LOCATION"}
+          </button>
         </div>
 
-        <section aria-label="Location overview" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "14px", marginBottom: "25px" }}>
+        {notice && <p role="status" style={{ padding: "13px 15px", background: "#edf8f1", border: "1px solid #cce8d5", color: "#23633b", borderRadius: "4px", fontSize: "12px" }}>{notice}</p>}
+        {error && <p role="alert" style={{ padding: "13px 15px", background: "#fff1f0", border: "1px solid #f0ceca", color: "#963b32", borderRadius: "4px", fontSize: "12px" }}>{error}</p>}
+
+        {showForm && (
+          <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
+            <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a rental location</h2>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Only enter a real location that JRIFGH is prepared to offer customers. You can update the address later.</p>
+            <form onSubmit={handleSubmit}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
+                <label style={labelStyle}>Location name<input required maxLength={150} value={form.name} onChange={(event) => updateField("name", event.target.value)} style={fieldStyle} placeholder="JRIFGH Office – Temara" /></label>
+                <label style={labelStyle}>Location type<select value={form.location_type} onChange={(event) => updateField("location_type", event.target.value as Location["location_type"])} style={fieldStyle}><option value="Office">Office</option><option value="Airport">Airport</option><option value="Other">Other</option></select></label>
+                <label style={labelStyle}>Address<input required value={form.address} onChange={(event) => updateField("address", event.target.value)} style={fieldStyle} placeholder="Temara, Rabat-Salé-Kénitra, Morocco" /></label>
+                <label style={labelStyle}>City<input required maxLength={100} value={form.city} onChange={(event) => updateField("city", event.target.value)} style={fieldStyle} placeholder="Temara" /></label>
+                <label style={labelStyle}>Country<input required maxLength={100} value={form.country} onChange={(event) => updateField("country", event.target.value)} style={fieldStyle} /></label>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "18px", marginTop: "18px" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#43535b", fontSize: "12px" }}><input type="checkbox" checked={form.pickup_available} onChange={(event) => updateField("pickup_available", event.target.checked)} /> Customers can pick up here</label>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#43535b", fontSize: "12px" }}><input type="checkbox" checked={form.return_available} onChange={(event) => updateField("return_available", event.target.checked)} /> Customers can return vehicles here</label>
+              </div>
+              <label style={{ ...labelStyle, marginTop: "16px" }}>Meeting instructions (optional)<textarea rows={2} value={form.meeting_instructions} onChange={(event) => updateField("meeting_instructions", event.target.value)} style={{ ...fieldStyle, resize: "vertical" }} placeholder="Add customer instructions only when confirmed." /></label>
+              <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
+                <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
+                <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "SAVE LOCATION"}</button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section aria-label="Location overview" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px", marginBottom: "22px" }}>
           {[
-            ["Rental offices", "—"],
-            ["Airport locations", "—"],
-            ["Other handover points", "—"],
-            ["Active locations", "—"],
+            ["Rental offices", counts.offices],
+            ["Airport locations", counts.airports],
+            ["Other locations", counts.other],
+            ["Active locations", counts.active],
           ].map(([label, value]) => (
-            <div key={label} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "20px" }}>
-              <p style={{ margin: "0 0 12px", color: "#66737b", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>{label.toUpperCase()}</p>
-              <p style={{ margin: 0, color: "#17323b", fontSize: "28px", fontWeight: 800 }}>{value}</p>
+            <div key={label} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "18px" }}>
+              <p style={{ margin: "0 0 10px", color: "#66737b", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>{String(label).toUpperCase()}</p>
+              <p style={{ margin: 0, color: "#17323b", fontSize: "27px", fontWeight: 800 }}>{value}</p>
             </div>
           ))}
         </section>
 
-        <section style={{ display: "grid", gap: "16px" }}>
-          {locationTypes.map((group) => (
-            <div key={group.title} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
-              <div style={{ marginBottom: "17px" }}>
-                <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "16px" }}>{group.title}</h2>
-                <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>{group.description}</p>
-              </div>
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", minWidth: "620px", borderCollapse: "collapse", textAlign: "left" }}>
-                  <thead>
-                    <tr style={{ background: "#f5f8f8" }}>
-                      {group.columns.map((heading) => (
-                        <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td colSpan={group.columns.length} style={{ padding: "27px 15px", textAlign: "center" }}>
-                        <p style={{ margin: "0 0 6px", color: "#43535b", fontSize: "11px", fontWeight: 700 }}>No {group.title.toLowerCase()} configured</p>
-                        <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>Location records will appear here when location management is connected.</p>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+        <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "16px" }}>
+            <div>
+              <h2 style={{ margin: "0 0 5px", color: "#23323a", fontSize: "17px" }}>Saved Locations</h2>
+              <p style={{ margin: 0, color: "#879197", fontSize: "10px" }}>Location records stored in PostgreSQL.</p>
             </div>
-          ))}
+            <button type="button" onClick={() => void loadLocations()} style={{ border: "1px solid #dfe7e9", borderRadius: "3px", padding: "9px 12px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 700, cursor: "pointer" }}>REFRESH</button>
+          </div>
+          {loading ? <p style={{ color: "#66737b", fontSize: "12px" }}>Loading locations...</p> : locations.length === 0 ? (
+            <p style={{ padding: "25px 10px", textAlign: "center", color: "#66737b", fontSize: "12px" }}>No locations have been added yet.</p>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", minWidth: "650px", borderCollapse: "collapse", textAlign: "left" }}>
+                <thead><tr style={{ background: "#f5f8f8" }}>{["LOCATION", "TYPE", "CITY / COUNTRY", "PICKUP", "RETURN", "STATUS"].map((heading) => <th key={heading} style={{ padding: "12px 10px", color: "#718087", fontSize: "8px", letterSpacing: ".6px", borderBottom: "1px solid #e3e9eb" }}>{heading}</th>)}</tr></thead>
+                <tbody>{locations.map((item) => (
+                  <tr key={item.id}>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "11px", fontWeight: 700 }}><div>{item.name}</div><div style={{ marginTop: "4px", color: "#879197", fontSize: "9px", fontWeight: 400 }}>{item.address}</div></td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.location_type}</td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.city}, {item.country}</td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.pickup_available ? "Yes" : "No"}</td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.return_available ? "Yes" : "No"}</td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: item.is_active ? "#23633b" : "#963b32", fontSize: "10px", fontWeight: 700 }}>{item.is_active ? "Active" : "Inactive"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
         </section>
-
-        <section style={{ marginTop: "18px", background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "21px" }}>
-          <h2 style={{ margin: "0 0 10px", color: "#23323a", fontSize: "15px" }}>Location management principles</h2>
-          <ul style={{ margin: 0, paddingLeft: "18px", color: "#66737b", fontSize: "10px", lineHeight: 1.9 }}>
-            <li>Customers should only be able to select locations that are active and approved.</li>
-            <li>Pickup and return availability should be configured separately where needed.</li>
-            <li>Airport handover instructions should be clear and shared with the customer before pickup.</li>
-            <li>Location changes should not silently alter the details of an existing reservation.</li>
-          </ul>
-        </section>
-
-        <p style={{ margin: "20px 0 0", padding: "14px 16px", background: "#fff8e9", border: "1px solid #f0e3c4", borderRadius: "4px", color: "#78633b", fontSize: "10px", lineHeight: 1.7 }}>
-          This is the location management layout only. No office street address, airport meeting point, or service fee has been assumed. Adding and editing locations, enabling pickup and return options, and saving changes will be implemented with the FastAPI backend and PostgreSQL database.
-        </p>
       </div>
     </main>
   );
