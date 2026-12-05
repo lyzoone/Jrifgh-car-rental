@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.customer import CustomerRead
+
 
 class RevenueByCurrency(BaseModel):
     currency: str
@@ -33,3 +35,10 @@ class AdminDashboardSummary(BaseModel):
     vehicle_status_counts: dict[str, int]
     revenue_by_currency: list[RevenueByCurrency]
     recent_reservations: list[DashboardRecentReservation]
+
+
+class AdminCustomerRead(CustomerRead):
+    """Customer profile with its registered-account status for administrators."""
+
+    is_registered: bool
+    account_created_at: datetime | None
