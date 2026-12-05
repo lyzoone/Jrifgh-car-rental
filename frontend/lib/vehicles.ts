@@ -27,6 +27,34 @@ export type Vehicle = {
   photos: VehiclePhoto[];
 };
 
+/**
+ * Local image fallbacks used until vehicle photos are managed through the API.
+ * Database photos always take priority over these files.
+ */
+export function getVehicleFallbackImages(
+  vehicle: Pick<Vehicle, "name" | "brand" | "model">,
+): string[] {
+  const identity = `${vehicle.brand} ${vehicle.model} ${vehicle.name}`.toLowerCase();
+
+  if (identity.includes("duster")) {
+    return ["/vehicles/dacia-duster-front.webp"];
+  }
+
+  if (identity.includes("hyundai")) {
+    return ["/vehicles/hyundai-suv-front.webp"];
+  }
+
+  if (identity.includes("peugeot") && identity.includes("208")) {
+    return ["/vehicles/peugeot-208-front.webp"];
+  }
+
+  if (identity.includes("renault")) {
+    return ["/vehicles/renault-front.webp", "/vehicles/renault-side.webp"];
+  }
+
+  return [];
+}
+
 function getApiBaseUrl() {
   return (process.env.JRIFGH_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 }
