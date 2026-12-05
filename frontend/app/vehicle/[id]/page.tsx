@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getVehicle } from "../../../lib/vehicles";
+import { getVehicle, getVehicleFallbackImages } from "../../../lib/vehicles";
 
 export default function VehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
   return (
@@ -45,6 +45,10 @@ async function VehicleDetailsPageContent({
 
   const primaryPhoto =
     vehicle.photos?.find((photo) => photo.is_primary) ?? vehicle.photos?.[0];
+  const fallbackImages = vehicle.photos?.length
+    ? []
+    : getVehicleFallbackImages(vehicle);
+  const mainImageUrl = primaryPhoto?.image_url ?? fallbackImages[0];
 
   return (
     <main>
@@ -62,29 +66,43 @@ async function VehicleDetailsPageContent({
             marginTop: "28px",
           }}
         >
-          {primaryPhoto ? (
-            <img
-              src={primaryPhoto.image_url}
-              alt={primaryPhoto.alt_text || vehicle.name}
-              style={{ width: "100%", minHeight: "300px", objectFit: "cover", borderRadius: "16px" }}
-            />
-          ) : (
-            <div
-              style={{
-                minHeight: "300px",
-                display: "grid",
-                placeItems: "center",
-                borderRadius: "16px",
-                background: "linear-gradient(135deg, #e5f0f1, #cbdfe2)",
-                color: "#075d6b",
-                fontSize: "14px",
-                fontWeight: 700,
-                letterSpacing: "1px",
-              }}
-            >
-              PHOTO COMING SOON
-            </div>
-          )}
+          <div>
+            {mainImageUrl ? (
+              <img
+                src={mainImageUrl}
+                alt={primaryPhoto?.alt_text || vehicle.name}
+                style={{ width: "100%", minHeight: "300px", objectFit: "cover", borderRadius: "16px" }}
+              />
+            ) : (
+              <div
+                style={{
+                  minHeight: "300px",
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "16px",
+                  background: "linear-gradient(135deg, #e5f0f1, #cbdfe2)",
+                  color: "#075d6b",
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  letterSpacing: "1px",
+                }}
+              >
+                PHOTO COMING SOON
+              </div>
+            )}
+            {fallbackImages.length > 1 && (
+              <div style={{ display: "flex", gap: "12px", marginTop: "12px" }}>
+                {fallbackImages.slice(1).map((imageUrl) => (
+                  <img
+                    key={imageUrl}
+                    src={imageUrl}
+                    alt={`${vehicle.name} additional view`}
+                    style={{ width: "120px", height: "84px", objectFit: "cover", borderRadius: "10px" }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
 
           <div>
             <span className="kicker">{vehicle.category.toUpperCase()}</span>
