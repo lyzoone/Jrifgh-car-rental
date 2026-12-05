@@ -3,9 +3,22 @@
 import { useEffect, useState } from "react";
 
 type BookingDetails = {
-  pickupLocation: string; returnLocation: string; pickupDate: string;
-  pickupTime: string; returnDate: string; returnTime: string;
-  vehicle: string; fullName: string; email: string; phone: string; notes: string;
+  pickupLocation: string;
+  returnLocation: string;
+  pickupDate: string;
+  pickupTime: string;
+  returnDate: string;
+  returnTime: string;
+  vehicleId: string;
+  vehicle: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  notes: string;
+};
+
+type VehiclePrice = {
+  daily_rate: string | number;
 };
 
 const panelStyle = {
@@ -22,17 +35,72 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function calculateRentalDays(booking: BookingDetails): number | null {
+  if (!booking.pickupDate || !booking.pickupTime || !booking.returnDate || !booking.returnTime) {
+    return null;
+  }
+
+  const pickup = new Date(`${booking.pickupDate}T${booking.pickupTime}:00`);
+  const returned = new Date(`${booking.returnDate}T${booking.returnTime}:00`);
+  const duration = returned.getTime() - pickup.getTime();
+
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  return Math.max(1, Math.ceil(duration / 86_400_000));
+}
+
+function formatMad(amount: number): string {
+  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)} MAD`;
+}
+
 export default function CheckoutPage() {
   const [booking, setBooking] = useState<BookingDetails | null>(null);
+  const [dailyRate, setDailyRate] = useState<number | null>(null);
+  const [priceError, setPriceError] = useState("");
+  const [loadingPrice, setLoadingPrice] = useState(false);
 
   useEffect(() => {
     const saved = sessionStorage.getItem("jrifghBookingDraft");
-    if (saved) {
-      try { setBooking(JSON.parse(saved) as BookingDetails); }
-      catch { setBooking(null); }
+    if (!saved) return;
+
+    let parsed: BookingDetails;
+    try {
+      parsed = JSON.parse(saved) as BookingDetails;
+    } catch {
+      setBooking(null);
+      return;
     }
+
+    setBooking(parsed);
+
+    if (!parsed.vehicleId) {
+      setPriceError("The selected vehicle could not be identified. Please return to the booking page and select it again.");
+      return;
+    }
+
+    let cancelled = false;
+    async function loadVehiclePrice() {
+      setLoadingPrice(true);
+      setPriceError("");
+      try {
+        const response = await fetch(`/api/v1/vehicles/${encodeURIComponent(parsed.vehicleId)}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("The selected vehicle's price could not be loaded.");
+        const vehicle = await response.json() as VehiclePrice;
+        const rate = Number(vehicle.daily_rate);
+        if (!Number.isFinite(rate) || rate < 0) throw new Error("The selected vehicle has an invalid daily rate.");
+        if (!cancelled) setDailyRate(rate);
+      } catch (error) {
+        if (!cancelled) setPriceError(error instanceof Error ? error.message : "The rental estimate could not be calculated.");
+      } finally {
+        if (!cancelled) setLoadingPrice(false);
+      }
+    }
+
+    void loadVehiclePrice();
+    return () => { cancelled = true; };
   }, []);
 
+  const rentalDays = booking ? calculateRentalDays(booking) : null;
+  const estimatedBase = dailyRate !== null && rentalDays !== null ? dailyRate * rentalDays : null;
   const dateTime = (date: string, time: string) => date ? `${date} · ${time || "Time not selected"}` : "Not provided";
 
   return (
@@ -41,7 +109,7 @@ export default function CheckoutPage() {
         <span className="kicker">ONE STEP CLOSER TO YOUR JOURNEY</span>
         <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>Review Your Reservation</h1>
         <p style={{ maxWidth: "650px", margin: "0 auto", color: "#61747b", lineHeight: 1.7 }}>
-          Check your details before continuing. No reservation or payment is submitted in this preview.
+          Check your details and estimated rental price before continuing. No reservation or payment is submitted in this preview.
         </p>
       </section>
 
@@ -90,13 +158,24 @@ export default function CheckoutPage() {
 
             <aside style={panelStyle}>
               <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>Price summary</h2>
-              <DetailRow label="Vehicle rental" value="To be calculated" />
-              <DetailRow label="Additional services" value="To be confirmed" />
-              <DetailRow label="Delivery / collection" value="To be confirmed" />
+              {loadingPrice ? (
+                <p style={{ color: "#718087", fontSize: "13px" }}>Loading vehicle rate...</p>
+              ) : priceError ? (
+                <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{priceError}</p>
+              ) : (
+                <>
+                  <DetailRow label="Daily vehicle rate" value={dailyRate !== null ? formatMad(dailyRate) : "Unavailable"} />
+                  <DetailRow label="Rental duration" value={rentalDays !== null ? `${rentalDays} day${rentalDays === 1 ? "" : "s"}` : "Check your dates and times"} />
+                  <DetailRow label="Base rental estimate" value={estimatedBase !== null ? formatMad(estimatedBase) : "Unavailable"} />
+                </>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "20px 0 8px", color: "#123c49" }}>
-                <strong>Total</strong><strong style={{ fontSize: "20px" }}>To be calculated</strong>
+                <strong>Estimated total</strong>
+                <strong style={{ fontSize: "20px" }}>{estimatedBase !== null ? formatMad(estimatedBase) : "Not available"}</strong>
               </div>
-              <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>The final price will be calculated from the confirmed vehicle, rental period, and selected services.</p>
+              <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>
+                This is a base rental estimate only. Applicable discounts, additional charges, taxes, and pickup or delivery fees must be confirmed before a final quote.
+              </p>
               <button type="button" disabled style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: "#a9c2c7", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: "not-allowed" }}>
                 Confirm & Pay — Coming Soon
               </button>
