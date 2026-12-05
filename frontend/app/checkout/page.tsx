@@ -19,6 +19,14 @@ type BookingDetails = {
   notes: string;
 };
 
+type GuestReservationResult = {
+  message: string;
+  reservation_number: string;
+  reservation_status: string;
+  total_price: string | number;
+  currency: string;
+};
+
 type ReservationQuote = {
   rental_days: number;
   daily_rate: string | number;
@@ -53,6 +61,9 @@ export default function CheckoutPage() {
   const [quote, setQuote] = useState<ReservationQuote | null>(null);
   const [priceError, setPriceError] = useState("");
   const [loadingPrice, setLoadingPrice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [reservationResult, setReservationResult] = useState<GuestReservationResult | null>(null);
 
   useEffect(() => {
     const saved = sessionStorage.getItem("jrifghBookingDraft");
@@ -111,6 +122,41 @@ export default function CheckoutPage() {
     return () => { cancelled = true; };
   }, []);
 
+
+  async function submitGuestReservation() {
+    if (!booking || !quote || submitting || reservationResult) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const response = await fetch("/api/v1/reservations/guest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          full_name: booking.fullName,
+          email: booking.email,
+          phone: booking.phone,
+          vehicle_id: booking.vehicleId,
+          pickup_location_id: booking.pickupLocationId,
+          return_location_id: booking.returnLocationId,
+          pickup_datetime: `${booking.pickupDate}T${booking.pickupTime}:00`,
+          return_datetime: `${booking.returnDate}T${booking.returnTime}:00`,
+          special_requests: booking.notes || null,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const detail = typeof result.detail === "string" ? result.detail : "Your reservation could not be submitted. Please review your details and try again.";
+        throw new Error(detail);
+      }
+      setReservationResult(result as GuestReservationResult);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Your reservation could not be submitted.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const dateTime = (date: string, time: string) => date ? `${date} · ${time || "Time not selected"}` : "Not provided";
 
   return (
@@ -157,11 +203,11 @@ export default function CheckoutPage() {
               <div style={panelStyle}>
                 <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 8px" }}>3. Payment</h2>
                 <p style={{ color: "#718087", fontSize: "13px", lineHeight: 1.7, margin: "0 0 16px" }}>
-                  Online card payment will be securely handled by Stripe when payment processing is implemented. This preview does not collect or store card details.
+                  You can submit your reservation request without creating an account. Online card payment will be added separately after the reservation flow is tested.
                 </p>
                 <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "15px" }}>
                   <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Secure payment with Stripe</strong>
-                  <span style={{ color: "#718087", fontSize: "12px" }}>Payment integration will be added later</span>
+                  <span style={{ color: "#718087", fontSize: "12px" }}>Your request will be saved as pending. No card details or payment are collected yet.</span>
                 </div>
               </div>
             </div>
@@ -189,10 +235,26 @@ export default function CheckoutPage() {
               <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>
                 This quote is calculated by the JRIFGH server using the current vehicle rate and active pricing rules. Any separately agreed pickup or delivery fee is not included unless configured as a pricing rule.
               </p>
-              <button type="button" disabled style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: "#a9c2c7", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: "not-allowed" }}>
-                Confirm & Pay — Coming Soon
-              </button>
-              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>A quote is not a reservation. No payment has been taken.</p>
+              {reservationResult ? (
+                <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "9px", padding: "16px", marginTop: "14px" }}>
+                  <strong style={{ display: "block", color: "#17633b", marginBottom: "7px" }}>Reservation request received</strong>
+                  <span style={{ display: "block", color: "#315b43", fontSize: "13px" }}>Reference: <strong>{reservationResult.reservation_number}</strong></span>
+                  <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>Status: Pending — payment and final confirmation are not complete.</span>
+                </div>
+              ) : (
+                <>
+                  {submitError && <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{submitError}</p>}
+                  <button
+                    type="button"
+                    onClick={submitGuestReservation}
+                    disabled={!quote || loadingPrice || !!priceError || submitting}
+                    style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: !quote || loadingPrice || !!priceError || submitting ? "#a9c2c7" : "#08717d", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: !quote || loadingPrice || !!priceError || submitting ? "not-allowed" : "pointer" }}
+                  >
+                    {submitting ? "Submitting reservation..." : "Submit Reservation"}
+                  </button>
+                </>
+              )}
+              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>Submitting saves a pending reservation. Payment is not taken at this stage.</p>
             </aside>
           </div>
         )}
