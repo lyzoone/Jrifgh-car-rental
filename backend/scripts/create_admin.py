@@ -6,6 +6,11 @@ Run inside the API container:
 This intentionally refuses to run if an administrator already exists.
 """
 from getpass import getpass
+from pathlib import Path
+import sys
+
+# Make the backend package importable when this file is run as a script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import func, select
 
