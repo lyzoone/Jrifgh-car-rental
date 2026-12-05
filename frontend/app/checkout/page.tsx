@@ -206,8 +206,8 @@ export default function CheckoutPage() {
                   You can submit your reservation request without creating an account. Online card payment will be added separately after the reservation flow is tested.
                 </p>
                 <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "15px" }}>
-                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Secure payment with Stripe</strong>
-                  <span style={{ color: "#718087", fontSize: "12px" }}>Your request will be saved as pending. No card details or payment are collected yet.</span>
+                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Payzone online payments — coming soon</strong>
+                  <span style={{ color: "#718087", fontSize: "12px" }}>Payzone merchant setup and sandbox integration are in progress. No card details or payment are collected yet.</span>
                 </div>
               </div>
             </div>
