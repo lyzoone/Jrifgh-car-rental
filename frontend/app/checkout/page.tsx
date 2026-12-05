@@ -128,24 +128,40 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setSubmitError("");
     try {
-      const response = await fetch("/api/v1/reservations/guest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const customerResponse = await fetch("/api/v1/customers/me", {
+        credentials: "same-origin",
         cache: "no-store",
-        body: JSON.stringify({
-          full_name: booking.fullName,
-          email: booking.email,
-          phone: booking.phone,
-          vehicle_id: booking.vehicleId,
-          pickup_location_id: booking.pickupLocationId,
-          return_location_id: booking.returnLocationId,
-          pickup_datetime: `${booking.pickupDate}T${booking.pickupTime}:00`,
-          return_datetime: `${booking.returnDate}T${booking.returnTime}:00`,
-          special_requests: booking.notes || null,
-        }),
       });
-      const result = await response.json();
-      if (!response.ok) {
+
+      const isSignedIn = customerResponse.ok;
+      if (!isSignedIn && customerResponse.status !== 401) {
+        throw new Error("We could not verify your account. Please refresh the page and try again.");
+      }
+
+      const reservationResponse = await fetch(
+        isSignedIn ? "/api/v1/reservations" : "/api/v1/reservations/guest",
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            ...(isSignedIn ? {} : {
+              full_name: booking.fullName,
+              email: booking.email,
+              phone: booking.phone,
+            }),
+            vehicle_id: booking.vehicleId,
+            pickup_location_id: booking.pickupLocationId,
+            return_location_id: booking.returnLocationId,
+            pickup_datetime: `${booking.pickupDate}T${booking.pickupTime}:00`,
+            return_datetime: `${booking.returnDate}T${booking.returnTime}:00`,
+            special_requests: booking.notes || null,
+          }),
+        },
+      );
+      const result = await reservationResponse.json();
+      if (!reservationResponse.ok) {
         const detail = typeof result.detail === "string" ? result.detail : "Your reservation could not be submitted. Please review your details and try again.";
         throw new Error(detail);
       }
