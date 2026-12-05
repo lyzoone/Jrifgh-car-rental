@@ -1,6 +1,189 @@
-const vehicleStatuses = ["Available", "Rented", "Maintenance"];
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+type Vehicle = {
+  id: string;
+  name: string;
+  brand: string;
+  model: string;
+  category: string;
+  year: number | null;
+  daily_rate: string | number;
+  transmission: string;
+  fuel_type: string;
+  seats: number;
+  luggage_capacity: number;
+  description: string | null;
+  availability_status: "Available" | "Rented" | "Maintenance";
+};
+
+type VehicleForm = {
+  name: string;
+  brand: string;
+  model: string;
+  category: string;
+  year: string;
+  daily_rate: string;
+  transmission: string;
+  fuel_type: string;
+  seats: string;
+  luggage_capacity: string;
+  description: string;
+  availability_status: Vehicle["availability_status"];
+};
+
+const emptyForm: VehicleForm = {
+  name: "",
+  brand: "",
+  model: "",
+  category: "",
+  year: "",
+  daily_rate: "",
+  transmission: "Manual",
+  fuel_type: "Diesel",
+  seats: "5",
+  luggage_capacity: "2",
+  description: "",
+  availability_status: "Available",
+};
+
+const vehicleStatuses: Vehicle["availability_status"][] = [
+  "Available",
+  "Rented",
+  "Maintenance",
+];
+
+const fieldStyle: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  border: "1px solid #d8e2e4",
+  borderRadius: "4px",
+  padding: "11px 12px",
+  color: "#263740",
+  background: "#fff",
+  fontSize: "13px",
+};
+
+const labelStyle: React.CSSProperties = {
+  display: "grid",
+  gap: "6px",
+  color: "#43535b",
+  fontSize: "11px",
+  fontWeight: 700,
+};
 
 export default function AdminVehiclesPage() {
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [form, setForm] = useState<VehicleForm>(emptyForm);
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All Vehicles");
+
+  const loadVehicles = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/admin/vehicles", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Please sign in with an administrator account to manage vehicles.");
+        }
+        throw new Error(`Could not load vehicles (HTTP ${response.status}).`);
+      }
+      const data: Vehicle[] = await response.json();
+      setVehicles(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load vehicles.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadVehicles();
+  }, [loadVehicles]);
+
+  const filteredVehicles = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return vehicles.filter((vehicle) => {
+      const matchesSearch =
+        !term ||
+        [vehicle.name, vehicle.brand, vehicle.model, vehicle.category]
+          .some((value) => value.toLowerCase().includes(term));
+      const matchesStatus =
+        statusFilter === "All Vehicles" || vehicle.availability_status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [vehicles, search, statusFilter]);
+
+  function updateField<K extends keyof VehicleForm>(key: K, value: VehicleForm[K]) {
+    setForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    const payload = {
+      name: form.name.trim(),
+      brand: form.brand.trim(),
+      model: form.model.trim(),
+      category: form.category.trim(),
+      year: form.year ? Number(form.year) : null,
+      daily_rate: Number(form.daily_rate),
+      transmission: form.transmission,
+      fuel_type: form.fuel_type,
+      seats: Number(form.seats),
+      luggage_capacity: Number(form.luggage_capacity),
+      description: form.description.trim() || null,
+      availability_status: form.availability_status,
+    };
+
+    try {
+      const response = await fetch("/api/v1/admin/vehicles", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        const detail = result?.detail;
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : `Vehicle could not be saved (HTTP ${response.status}). Check the required fields and try again.`,
+        );
+      }
+      const created: Vehicle = await response.json();
+      setVehicles((previous) => [...previous, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setForm(emptyForm);
+      setShowForm(false);
+      setNotice(`${created.name} was added to your fleet.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Vehicle could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const counts = {
+    total: vehicles.length,
+    available: vehicles.filter((vehicle) => vehicle.availability_status === "Available").length,
+    rented: vehicles.filter((vehicle) => vehicle.availability_status === "Rented").length,
+    maintenance: vehicles.filter((vehicle) => vehicle.availability_status === "Maintenance").length,
+  };
+
   return (
     <main style={{ background: "#f5f8f8", minHeight: "75vh", padding: "48px 7% 76px" }}>
       <div style={{ maxWidth: "1180px", margin: "0 auto" }}>
@@ -11,18 +194,50 @@ export default function AdminVehiclesPage() {
             <h1 style={{ margin: "0 0 8px", color: "#1d2730", fontSize: "clamp(30px, 4vw, 40px)", letterSpacing: "-1px" }}>Manage Vehicles</h1>
             <p style={{ margin: 0, color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>Manage your fleet, vehicle details, rental rates, and availability.</p>
           </div>
-          <button type="button" disabled style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#a9c5c9", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "not-allowed" }}>+ ADD VEHICLE</button>
+          <button type="button" onClick={() => { setShowForm((value) => !value); setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
+            {showForm ? "CLOSE FORM" : "+ ADD VEHICLE"}
+          </button>
         </div>
+
+        {notice && <p role="status" style={{ padding: "13px 15px", background: "#edf8f1", border: "1px solid #cce8d5", color: "#23633b", borderRadius: "4px", fontSize: "12px" }}>{notice}</p>}
+        {error && <p role="alert" style={{ padding: "13px 15px", background: "#fff1f0", border: "1px solid #f0ceca", color: "#963b32", borderRadius: "4px", fontSize: "12px" }}>{error}</p>}
+
+        {showForm && (
+          <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
+            <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a vehicle</h2>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle's real details. The daily rate is in MAD. A matching local photo will be selected automatically when available.</p>
+            <form onSubmit={handleSubmit}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
+                <label style={labelStyle}>Fleet display name<input required maxLength={100} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Dacia Duster" style={fieldStyle} /></label>
+                <label style={labelStyle}>Brand<input required maxLength={50} value={form.brand} onChange={(event) => updateField("brand", event.target.value)} placeholder="e.g. Dacia" style={fieldStyle} /></label>
+                <label style={labelStyle}>Model<input required maxLength={50} value={form.model} onChange={(event) => updateField("model", event.target.value)} placeholder="e.g. Duster" style={fieldStyle} /></label>
+                <label style={labelStyle}>Category<input required maxLength={50} value={form.category} onChange={(event) => updateField("category", event.target.value)} placeholder="e.g. SUV, Economy, Compact" style={fieldStyle} /></label>
+                <label style={labelStyle}>Year (optional)<input type="number" min="1" max="2100" value={form.year} onChange={(event) => updateField("year", event.target.value)} placeholder="e.g. 2024" style={fieldStyle} /></label>
+                <label style={labelStyle}>Daily rental rate (MAD)<input required type="number" min="0" step="0.01" value={form.daily_rate} onChange={(event) => updateField("daily_rate", event.target.value)} placeholder="e.g. 350" style={fieldStyle} /></label>
+                <label style={labelStyle}>Transmission<select value={form.transmission} onChange={(event) => updateField("transmission", event.target.value)} style={fieldStyle}><option>Manual</option><option>Automatic</option></select></label>
+                <label style={labelStyle}>Fuel type<select value={form.fuel_type} onChange={(event) => updateField("fuel_type", event.target.value)} style={fieldStyle}><option>Diesel</option><option>Petrol</option><option>Hybrid</option><option>Electric</option></select></label>
+                <label style={labelStyle}>Seats<input required type="number" min="1" value={form.seats} onChange={(event) => updateField("seats", event.target.value)} style={fieldStyle} /></label>
+                <label style={labelStyle}>Luggage capacity (bags)<input required type="number" min="0" value={form.luggage_capacity} onChange={(event) => updateField("luggage_capacity", event.target.value)} style={fieldStyle} /></label>
+                <label style={labelStyle}>Availability<select value={form.availability_status} onChange={(event) => updateField("availability_status", event.target.value as Vehicle["availability_status"])} style={fieldStyle}><option>Available</option><option>Rented</option><option>Maintenance</option></select></label>
+              </div>
+              <label style={{ ...labelStyle, marginTop: "15px" }}>Description (optional)<textarea rows={3} value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Describe the vehicle for customers" style={{ ...fieldStyle, resize: "vertical" }} /></label>
+              <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
+                <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
+                <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "SAVE VEHICLE"}</button>
+              </div>
+            </form>
+          </section>
+        )}
 
         <section aria-label="Fleet summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "14px", marginBottom: "25px" }}>
           {[
-            ["Total Vehicles", "—"],
-            ["Available", "—"],
-            ["Currently Rented", "—"],
-            ["In Maintenance", "—"],
+            ["Total Vehicles", counts.total],
+            ["Available", counts.available],
+            ["Currently Rented", counts.rented],
+            ["In Maintenance", counts.maintenance],
           ].map(([label, value]) => (
             <div key={label} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "20px" }}>
-              <p style={{ margin: "0 0 12px", color: "#66737b", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>{label.toUpperCase()}</p>
+              <p style={{ margin: "0 0 12px", color: "#66737b", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>{String(label).toUpperCase()}</p>
               <p style={{ margin: 0, color: "#17323b", fontSize: "28px", fontWeight: 800 }}>{value}</p>
             </div>
           ))}
@@ -32,33 +247,45 @@ export default function AdminVehiclesPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "18px" }}>
             <div>
               <h2 style={{ margin: "0 0 5px", color: "#23323a", fontSize: "17px" }}>Fleet Inventory</h2>
-              <p style={{ margin: 0, color: "#879197", fontSize: "10px" }}>Your registered vehicles will appear here.</p>
+              <p style={{ margin: 0, color: "#879197", fontSize: "10px" }}>Vehicles saved in your PostgreSQL database.</p>
             </div>
-            <input aria-label="Search vehicles" type="search" placeholder="Search by vehicle name" disabled style={{ width: "min(100%, 250px)", border: "1px solid #dfe7e9", borderRadius: "3px", padding: "11px 12px", fontSize: "10px", background: "#f9fbfb" }} />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <input aria-label="Search vehicles" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search vehicles" style={{ width: "min(100%, 210px)", border: "1px solid #dfe7e9", borderRadius: "3px", padding: "10px 12px", fontSize: "11px", background: "#fff" }} />
+              <button type="button" onClick={() => void loadVehicles()} style={{ border: "1px solid #dfe7e9", borderRadius: "3px", padding: "9px 12px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 700, cursor: "pointer" }}>REFRESH</button>
+            </div>
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "18px" }}>
-            {["All Vehicles", ...vehicleStatuses].map((status, index) => (
-              <span key={status} style={{ border: index === 0 ? "1px solid #087c8b" : "1px solid #e3e9eb", background: index === 0 ? "#eaf5f6" : "#fff", color: index === 0 ? "#087c8b" : "#66737b", borderRadius: "3px", padding: "8px 11px", fontSize: "9px", fontWeight: 700 }}>{status}</span>
+            {["All Vehicles", ...vehicleStatuses].map((status) => (
+              <button key={status} type="button" onClick={() => setStatusFilter(status)} style={{ border: statusFilter === status ? "1px solid #087c8b" : "1px solid #e3e9eb", background: statusFilter === status ? "#eaf5f6" : "#fff", color: statusFilter === status ? "#087c8b" : "#66737b", borderRadius: "3px", padding: "8px 11px", fontSize: "9px", fontWeight: 700, cursor: "pointer" }}>{status}</button>
             ))}
           </div>
 
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", minWidth: "700px", borderCollapse: "collapse", textAlign: "left" }}>
-              <thead>
-                <tr style={{ background: "#f5f8f8" }}>
-                  {["VEHICLE", "CATEGORY", "DAILY RATE", "TRANSMISSION", "FUEL", "STATUS", "ACTIONS"].map((heading) => (
-                    <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
-                  ))}
-                </tr>
-              </thead>
+              <thead><tr style={{ background: "#f5f8f8" }}>
+                {["VEHICLE", "CATEGORY", "DAILY RATE", "TRANSMISSION", "FUEL", "STATUS"].map((heading) => (
+                  <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
+                ))}
+              </tr></thead>
               <tbody>
-                <tr>
-                  <td colSpan={7} style={{ padding: "42px 15px", textAlign: "center", borderBottom: "1px solid #e3e9eb" }}>
-                    <p style={{ margin: "0 0 7px", color: "#43535b", fontSize: "12px", fontWeight: 700 }}>No vehicles added yet</p>
-                    <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>Your fleet inventory will appear here after vehicle management is connected to the backend and database.</p>
-                  </td>
-                </tr>
+                {loading ? (
+                  <tr><td colSpan={6} style={{ padding: "35px", textAlign: "center", color: "#78858b", fontSize: "12px" }}>Loading vehicles...</td></tr>
+                ) : filteredVehicles.length === 0 ? (
+                  <tr><td colSpan={6} style={{ padding: "42px 15px", textAlign: "center", borderBottom: "1px solid #e3e9eb" }}>
+                    <p style={{ margin: "0 0 7px", color: "#43535b", fontSize: "12px", fontWeight: 700 }}>{vehicles.length === 0 ? "No vehicles added yet" : "No vehicles match this search"}</p>
+                    <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>Use Add Vehicle to register your real fleet details.</p>
+                  </td></tr>
+                ) : filteredVehicles.map((vehicle) => (
+                  <tr key={vehicle.id}>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "11px", fontWeight: 700 }}>{vehicle.name}<span style={{ display: "block", marginTop: "4px", color: "#879197", fontSize: "9px", fontWeight: 400 }}>{vehicle.brand} {vehicle.model}{vehicle.year ? ` · ${vehicle.year}` : ""}</span></td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.category}</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "10px", fontWeight: 700 }}>{vehicle.daily_rate} MAD</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.transmission}</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.fuel_type}</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.availability_status}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -79,10 +306,6 @@ export default function AdminVehiclesPage() {
             ))}
           </div>
         </section>
-
-        <p style={{ margin: "20px 0 0", padding: "14px 16px", background: "#fff8e9", border: "1px solid #f0e3c4", borderRadius: "4px", color: "#78633b", fontSize: "10px", lineHeight: 1.7 }}>
-          This page is the management layout only. Adding, editing, searching, filtering, and changing vehicle availability will be enabled after the FastAPI backend and PostgreSQL database are connected.
-        </p>
       </div>
     </main>
   );
