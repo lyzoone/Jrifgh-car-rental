@@ -20,7 +20,7 @@ from app.models import (
     User,
     Vehicle,
 )
-from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationStatusHistoryRead
+from app.schemas.reservation import ReservationCreate, ReservationQuote, ReservationRead, ReservationStatusHistoryRead
 
 
 router = APIRouter(prefix="/reservations", tags=["Reservations"])
@@ -35,17 +35,18 @@ def _get_customer_user(current_user: User) -> User:
     return current_user
 
 
-def _calculate_pricing(
+def _get_pricing_adjustments(
     db: Session,
-    reservation: Reservation,
-) -> None:
-    """Apply matching active pricing rules and snapshot each applied adjustment."""
+    *,
+    rental_days: int,
+    pickup_datetime,
+    return_datetime,
+    base_amount: Decimal,
+):
+    """Calculate matching active rules without writing to the database."""
     money = Decimal("0.01")
-    occupied_start = reservation.pickup_datetime.date()
-    occupied_end = (
-        reservation.return_datetime - timedelta(microseconds=1)
-    ).date()
-
+    occupied_start = pickup_datetime.date()
+    occupied_end = (return_datetime - timedelta(microseconds=1)).date()
     rules = db.scalars(
         select(PricingRule)
         .where(PricingRule.is_active.is_(True))
@@ -54,47 +55,55 @@ def _calculate_pricing(
 
     discount_total = Decimal("0.00")
     additional_total = Decimal("0.00")
-
+    applied_rules = []
     for rule in rules:
         if rule.start_date is not None and occupied_end < rule.start_date:
             continue
         if rule.end_date is not None and occupied_start > rule.end_date:
             continue
-        if (
-            rule.minimum_rental_days is not None
-            and reservation.rental_days < rule.minimum_rental_days
-        ):
+        if rule.minimum_rental_days is not None and rental_days < rule.minimum_rental_days:
             continue
-        if (
-            rule.maximum_rental_days is not None
-            and reservation.rental_days > rule.maximum_rental_days
-        ):
+        if rule.maximum_rental_days is not None and rental_days > rule.maximum_rental_days:
             continue
 
-        if rule.adjustment_type == "Percentage":
-            calculated = (
-                reservation.base_amount * rule.adjustment_value / Decimal("100")
-            )
-        else:
-            calculated = rule.adjustment_value
-
-        calculated = calculated.quantize(money, rounding=ROUND_HALF_UP)
+        calculated = (
+            base_amount * rule.adjustment_value / Decimal("100")
+            if rule.adjustment_type == "Percentage"
+            else rule.adjustment_value
+        ).quantize(money, rounding=ROUND_HALF_UP)
         if calculated <= 0:
             continue
 
         if rule.rule_type == "Duration Discount":
-            remaining_discount = max(
-                Decimal("0.00"),
-                reservation.base_amount - discount_total,
-            )
-            applied = min(calculated, remaining_discount)
+            remaining = max(Decimal("0.00"), base_amount - discount_total)
+            applied = min(calculated, remaining)
             if applied <= 0:
                 continue
             discount_total += applied
         else:
             applied = calculated
             additional_total += applied
+        applied_rules.append((rule, applied))
 
+    return discount_total.quantize(money), additional_total.quantize(money), applied_rules
+
+
+def _calculate_pricing(db: Session, reservation: Reservation) -> None:
+    """Apply matching pricing rules and snapshot each adjustment on a reservation."""
+    discount, additional, applied_rules = _get_pricing_adjustments(
+        db,
+        rental_days=reservation.rental_days,
+        pickup_datetime=reservation.pickup_datetime,
+        return_datetime=reservation.return_datetime,
+        base_amount=reservation.base_amount,
+    )
+    reservation.discount_amount = discount
+    reservation.additional_charges = additional
+    reservation.total_price = (
+        reservation.base_amount - discount + additional
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    for rule, applied in applied_rules:
         db.add(
             ReservationPricingRule(
                 reservation_id=reservation.id,
@@ -105,13 +114,69 @@ def _calculate_pricing(
             )
         )
 
-    reservation.discount_amount = discount_total.quantize(money)
-    reservation.additional_charges = additional_total.quantize(money)
-    reservation.total_price = (
-        reservation.base_amount
-        - reservation.discount_amount
-        + reservation.additional_charges
-    ).quantize(money, rounding=ROUND_HALF_UP)
+
+@router.post(
+    "/quote",
+    response_model=ReservationQuote,
+    status_code=status.HTTP_200_OK,
+)
+def get_reservation_quote(
+    data: ReservationCreate,
+    db: Session = Depends(get_db),
+):
+    """Validate a public booking request and return the current server-side price."""
+    vehicle = db.get(Vehicle, data.vehicle_id)
+    if vehicle is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
+    if vehicle.availability_status != "Available":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This vehicle is not currently available for rental.")
+
+    pickup_location = db.get(Location, data.pickup_location_id)
+    return_location = db.get(Location, data.return_location_id)
+    if pickup_location is None or not pickup_location.is_active or not pickup_location.pickup_available:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Pickup location is unavailable.")
+    if return_location is None or not return_location.is_active or not return_location.return_available:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Return location is unavailable.")
+
+    overlap = db.scalar(
+        select(Reservation.id).where(
+            Reservation.vehicle_id == vehicle.id,
+            Reservation.reservation_status == "Confirmed",
+            Reservation.pickup_datetime < data.return_datetime,
+            Reservation.return_datetime > data.pickup_datetime,
+        ).limit(1)
+    )
+    if overlap is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This vehicle is already reserved for part of the selected period.")
+
+    seconds = (
+        data.return_datetime.astimezone(timezone.utc)
+        - data.pickup_datetime.astimezone(timezone.utc)
+    ).total_seconds()
+    rental_days = max(1, math.ceil(seconds / 86400))
+    daily_rate = Decimal(vehicle.daily_rate).quantize(Decimal("0.01"))
+    base_amount = (daily_rate * rental_days).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    discount, additional, _ = _get_pricing_adjustments(
+        db,
+        rental_days=rental_days,
+        pickup_datetime=data.pickup_datetime,
+        return_datetime=data.return_datetime,
+        base_amount=base_amount,
+    )
+    tax = Decimal("0.00")
+    total = (base_amount - discount + additional + tax).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    return {
+        "rental_days": rental_days,
+        "daily_rate": daily_rate,
+        "currency": "MAD",
+        "base_amount": base_amount,
+        "discount_amount": discount,
+        "additional_charges": additional,
+        "tax_amount": tax,
+        "total_price": total,
+    }
 
 
 @router.post(
