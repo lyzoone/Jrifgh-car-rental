@@ -24,7 +24,7 @@ type LocationForm = {
   pickup_available: boolean;
   return_available: boolean;
   meeting_instructions: string;
-  is_active: boolean;
+  is_active?: boolean;
 };
 
 const emptyForm: LocationForm = {
@@ -265,7 +265,7 @@ export default function AdminLocationsPage() {
             <button type="button" onClick={handleAddAirports} disabled={batchSaving || loading} style={{ border: "1px solid #087c8b", borderRadius: "3px", padding: "13px 17px", background: "#fff", color: "#087c8b", fontSize: "10px", fontWeight: 800, cursor: batchSaving || loading ? "wait" : "pointer" }}>
               {batchSaving ? "ADDING AIRPORTS..." : "ADD SEVEN AIRPORTS"}
             </button>
-            <button type="button" onClick={() => { setShowForm((value) => !value); setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
+            <button type="button" onClick={() => { if (showForm) closeForm(); else { setEditingId(null); setForm(emptyForm); setShowForm(true); } setError(""); setNotice(""); }} style={{ border: 0, borderRadius: "3px", padding: "13px 17px", background: "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
               {showForm ? "CLOSE FORM" : "+ ADD LOCATION"}
             </button>
           </div>
