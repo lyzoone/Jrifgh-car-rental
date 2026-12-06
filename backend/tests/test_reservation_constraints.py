@@ -62,7 +62,7 @@ class TestReservationOverlap(unittest.TestCase):
             luggage_capacity=2,
         )
 
-    def make_reservation(self, vehicle, pickup, returned):
+    def make_reservation(self, vehicle, pickup, returned, status="Confirmed"):
         return Reservation(
             reservation_number=f"TEST-{uuid.uuid4().hex[:12]}",
             customer_id=self.customer.id,
@@ -79,7 +79,7 @@ class TestReservationOverlap(unittest.TestCase):
             additional_charges=Decimal("0.00"),
             tax_amount=Decimal("0.00"),
             total_price=Decimal("300.00"),
-            reservation_status="Confirmed",
+            reservation_status=status,
         )
 
     def tearDown(self):
@@ -133,6 +133,68 @@ class TestReservationOverlap(unittest.TestCase):
             self.vehicle1,
             datetime(2030, 1, 10, 12, tzinfo=timezone.utc),
             datetime(2030, 1, 10, 14, tzinfo=timezone.utc),
+        )
+
+        self.session.add_all([first, second])
+        self.session.flush()
+
+
+    def test_same_vehicle_overlapping_pending_reservations_rejected(self):
+        first = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 10, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 12, tzinfo=timezone.utc),
+            status="Pending",
+        )
+        self.session.add(first)
+        self.session.flush()
+
+        second = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 11, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 13, tzinfo=timezone.utc),
+            status="Pending",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with self.session.begin_nested():
+                self.session.add(second)
+                self.session.flush()
+
+    def test_pending_and_confirmed_overlapping_reservations_rejected(self):
+        first = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 10, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 12, tzinfo=timezone.utc),
+            status="Pending",
+        )
+        self.session.add(first)
+        self.session.flush()
+
+        second = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 11, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 13, tzinfo=timezone.utc),
+            status="Confirmed",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with self.session.begin_nested():
+                self.session.add(second)
+                self.session.flush()
+
+    def test_cancelled_reservation_does_not_block_new_booking(self):
+        first = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 10, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 12, tzinfo=timezone.utc),
+            status="Cancelled",
+        )
+        second = self.make_reservation(
+            self.vehicle1,
+            datetime(2030, 1, 10, 11, tzinfo=timezone.utc),
+            datetime(2030, 1, 10, 13, tzinfo=timezone.utc),
+            status="Pending",
         )
 
         self.session.add_all([first, second])
