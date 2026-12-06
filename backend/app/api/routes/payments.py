@@ -100,7 +100,7 @@ def _ensure_vehicle_available_for_confirmation(
         .where(
             Reservation.vehicle_id == reservation.vehicle_id,
             Reservation.id != reservation.id,
-            Reservation.reservation_status == "Confirmed",
+            Reservation.reservation_status.in_(("Pending", "Confirmed")),
             Reservation.pickup_datetime < reservation.return_datetime,
             Reservation.return_datetime > reservation.pickup_datetime,
         )
