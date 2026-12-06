@@ -224,3 +224,29 @@ def test_logout_clears_authentication_cookie(client):
     assert "max-age=0" in cookie or "expires=" in cookie
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
+
+
+
+def test_current_account_returns_authenticated_user(client, db_session):
+    user = create_user(db_session)
+
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": "StrongTestPassword123!"},
+    )
+    assert login_response.status_code == 200
+
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == str(user.id)
+    assert response.json()["email"] == user.email
+    assert response.json()["role"] == "Customer"
+    assert "password" not in response.json()
+    assert "password_hash" not in response.json()
+
+
+def test_current_account_rejects_unauthenticated_request(client):
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 401
