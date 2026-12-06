@@ -148,6 +148,24 @@ def login(
     )
 
 
+@router.get(
+    "/me",
+    response_model=LoginResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_authenticated_account(
+    current_user: User = Depends(get_current_user),
+):
+    """Return safe identity details for the currently authenticated account."""
+
+    return LoginResponse(
+        message="Authentication verified.",
+        user_id=current_user.id,
+        email=current_user.email,
+        role=current_user.role,
+    )
+
+
 @router.post(
     "/logout",
     status_code=status.HTTP_200_OK,
