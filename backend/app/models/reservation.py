@@ -18,9 +18,9 @@ class Reservation(Base):
 
         ("vehicle_id", "="),
         (text("tstzrange(pickup_datetime, return_datetime, '[)')"), "&&"),
-        where=text("reservation_status = 'Confirmed'"),
+        where=text("reservation_status IN ('Pending', 'Confirmed')"),
         using="gist",
-        name="ex_reservations_no_confirmed_vehicle_overlap",
+        name="ex_reservations_no_active_vehicle_overlap",
     ),
 )
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
