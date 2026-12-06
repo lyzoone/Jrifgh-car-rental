@@ -278,7 +278,7 @@ export default function AdminVehiclesPage() {
                   </td></tr>
                 ) : filteredVehicles.map((vehicle) => (
                   <tr key={vehicle.id}>
-                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "11px", fontWeight: 700 }}>{vehicle.name}<span style={{ display: "block", marginTop: "4px", color: "#879197", fontSize: "9px", fontWeight: 400 }}>{vehicle.brand} {vehicle.model}{vehicle.year ? ` · ${vehicle.year}` : ""}</span></td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "11px", fontWeight: 700 }}><a href={`/admin/vehicles/${encodeURIComponent(vehicle.id)}`} style={{ color: "#087c8b", textDecoration: "none" }}>{vehicle.name}<span style={{ display: "block", marginTop: "4px", color: "#879197", fontSize: "9px", fontWeight: 400 }}>{vehicle.brand} {vehicle.model}{vehicle.year ? ` · ${vehicle.year}` : ""}</span><span style={{ display: "block", marginTop: "5px", color: "#087c8b", fontSize: "8px", fontWeight: 800 }}>VIEW / EDIT VEHICLE →</span></a></td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.category}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "10px", fontWeight: 700 }}>{vehicle.daily_rate} MAD</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.transmission}</td>
