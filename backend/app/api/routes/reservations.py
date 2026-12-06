@@ -144,7 +144,7 @@ def create_guest_reservation(
     overlap = db.scalar(
         select(Reservation.id).where(
             Reservation.vehicle_id == vehicle.id,
-            Reservation.reservation_status == "Confirmed",
+            Reservation.reservation_status.in_(("Pending", "Confirmed")),
             Reservation.pickup_datetime < data.return_datetime,
             Reservation.return_datetime > data.pickup_datetime,
         ).limit(1)
@@ -239,7 +239,7 @@ def get_reservation_quote(
     overlap = db.scalar(
         select(Reservation.id).where(
             Reservation.vehicle_id == vehicle.id,
-            Reservation.reservation_status == "Confirmed",
+            Reservation.reservation_status.in_(("Pending", "Confirmed")),
             Reservation.pickup_datetime < data.return_datetime,
             Reservation.return_datetime > data.pickup_datetime,
         ).limit(1)
@@ -332,7 +332,7 @@ def create_reservation(
     overlap = db.scalar(
         select(Reservation.id).where(
             Reservation.vehicle_id == vehicle.id,
-            Reservation.reservation_status == "Confirmed",
+            Reservation.reservation_status.in_(("Pending", "Confirmed")),
             Reservation.pickup_datetime < data.return_datetime,
             Reservation.return_datetime > data.pickup_datetime,
         ).limit(1)
