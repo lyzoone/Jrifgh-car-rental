@@ -24,6 +24,7 @@ type LocationForm = {
   pickup_available: boolean;
   return_available: boolean;
   meeting_instructions: string;
+  is_active: boolean;
 };
 
 const emptyForm: LocationForm = {
@@ -35,6 +36,7 @@ const emptyForm: LocationForm = {
   pickup_available: true,
   return_available: true,
   meeting_instructions: "",
+  is_active: true,
 };
 
 const fieldStyle: React.CSSProperties = {
@@ -60,6 +62,7 @@ export default function AdminLocationsPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [form, setForm] = useState<LocationForm>(emptyForm);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [batchSaving, setBatchSaving] = useState(false);
@@ -96,6 +99,30 @@ export default function AdminLocationsPage() {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
 
+  function startEditing(location: Location) {
+    setEditingId(location.id);
+    setForm({
+      name: location.name,
+      location_type: location.location_type,
+      address: location.address,
+      city: location.city,
+      country: location.country,
+      pickup_available: location.pickup_available,
+      return_available: location.return_available,
+      meeting_instructions: location.meeting_instructions ?? "",
+      is_active: location.is_active,
+    });
+    setShowForm(true);
+    setError("");
+    setNotice("");
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -103,8 +130,10 @@ export default function AdminLocationsPage() {
     setNotice("");
 
     try {
-      const response = await fetch("/api/v1/admin/locations", {
-        method: "POST",
+      const response = await fetch(
+        editingId ? `/api/v1/admin/locations/${editingId}` : "/api/v1/admin/locations",
+        {
+        method: editingId ? "PATCH" : "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -114,6 +143,7 @@ export default function AdminLocationsPage() {
           city: form.city.trim(),
           country: form.country.trim(),
           meeting_instructions: form.meeting_instructions.trim() || null,
+          is_active: form.is_active,
         }),
       });
       if (!response.ok) {
@@ -125,11 +155,15 @@ export default function AdminLocationsPage() {
             : `Location could not be saved (HTTP ${response.status}). Check the fields and try again.`,
         );
       }
-      const created: Location = await response.json();
-      setLocations((previous) => [created, ...previous]);
-      setForm(emptyForm);
-      setShowForm(false);
-      setNotice(`${created.name} was saved to PostgreSQL.`);
+      const saved: Location = await response.json();
+      if (editingId) {
+        setLocations((previous) => previous.map((item) => item.id === saved.id ? saved : item));
+        setNotice(`${saved.name} was updated.`);
+      } else {
+        setLocations((previous) => [saved, ...previous]);
+        setNotice(`${saved.name} was added.`);
+      }
+      closeForm();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Location could not be saved.");
     } finally {
@@ -242,8 +276,8 @@ export default function AdminLocationsPage() {
 
         {showForm && (
           <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
-            <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a rental location</h2>
-            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Only enter a real location that JRIFGH is prepared to offer customers. You can update the address later.</p>
+            <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>{editingId ? "Edit rental location" : "Add a rental location"}</h2>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Changes are saved to PostgreSQL only when you submit this form.</p>
             <form onSubmit={handleSubmit}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
                 <label style={labelStyle}>Location name<input required maxLength={150} value={form.name} onChange={(event) => updateField("name", event.target.value)} style={fieldStyle} placeholder="JRIFGH Office – Temara" /></label>
@@ -257,9 +291,10 @@ export default function AdminLocationsPage() {
                 <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#43535b", fontSize: "12px" }}><input type="checkbox" checked={form.return_available} onChange={(event) => updateField("return_available", event.target.checked)} /> Customers can return vehicles here</label>
               </div>
               <label style={{ ...labelStyle, marginTop: "16px" }}>Meeting instructions (optional)<textarea rows={2} value={form.meeting_instructions} onChange={(event) => updateField("meeting_instructions", event.target.value)} style={{ ...fieldStyle, resize: "vertical" }} placeholder="Add customer instructions only when confirmed." /></label>
+              {editingId && <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#43535b", fontSize: "12px", marginTop: "16px" }}><input type="checkbox" checked={form.is_active} onChange={(event) => updateField("is_active", event.target.checked)} /> Location is active and available to customers</label>}
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
-                <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
-                <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "SAVE LOCATION"}</button>
+                <button type="button" onClick={closeForm} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
+                <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : editingId ? "SAVE CHANGES" : "SAVE LOCATION"}</button>
               </div>
             </form>
           </section>
@@ -292,7 +327,7 @@ export default function AdminLocationsPage() {
           ) : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", minWidth: "650px", borderCollapse: "collapse", textAlign: "left" }}>
-                <thead><tr style={{ background: "#f5f8f8" }}>{["LOCATION", "TYPE", "CITY / COUNTRY", "PICKUP", "RETURN", "STATUS"].map((heading) => <th key={heading} style={{ padding: "12px 10px", color: "#718087", fontSize: "8px", letterSpacing: ".6px", borderBottom: "1px solid #e3e9eb" }}>{heading}</th>)}</tr></thead>
+                <thead><tr style={{ background: "#f5f8f8" }}>{["LOCATION", "TYPE", "CITY / COUNTRY", "PICKUP", "RETURN", "STATUS"].map((heading) => <th key={heading} style={{ padding: "12px 10px", color: "#718087", fontSize: "8px", letterSpacing: ".6px", borderBottom: "1px solid #e3e9eb" }}>{heading}</th>)}<th style={{ padding: "12px 10px", color: "#718087", fontSize: "8px", letterSpacing: ".6px", borderBottom: "1px solid #e3e9eb" }}>ACTION</th></tr></thead>
                 <tbody>{locations.map((item) => (
                   <tr key={item.id}>
                     <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#263740", fontSize: "11px", fontWeight: 700 }}><div>{item.name}</div><div style={{ marginTop: "4px", color: "#879197", fontSize: "9px", fontWeight: 400 }}>{item.address}</div></td>
@@ -301,6 +336,7 @@ export default function AdminLocationsPage() {
                     <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.pickup_available ? "Yes" : "No"}</td>
                     <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: "#52636b", fontSize: "10px" }}>{item.return_available ? "Yes" : "No"}</td>
                     <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2", color: item.is_active ? "#23633b" : "#963b32", fontSize: "10px", fontWeight: 700 }}>{item.is_active ? "Active" : "Inactive"}</td>
+                    <td style={{ padding: "13px 10px", borderBottom: "1px solid #edf1f2" }}><button type="button" onClick={() => startEditing(item)} style={{ border: "1px solid #087c8b", borderRadius: "3px", padding: "8px 11px", background: "#fff", color: "#087c8b", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>EDIT</button></td>
                   </tr>
                 ))}</tbody>
               </table>
