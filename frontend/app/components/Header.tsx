@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 type Account = {
   user_id: string;
@@ -11,12 +11,14 @@ type Account = {
 
 export default function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const [account, setAccount] = useState<Account | null>(null);
   const [checked, setChecked] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
+    setChecked(false);
 
     async function loadAccount() {
       try {
@@ -44,7 +46,7 @@ export default function Header() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   async function handleSignOut() {
     setSigningOut(true);
