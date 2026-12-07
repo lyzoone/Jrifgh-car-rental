@@ -1,6 +1,7 @@
+import hashlib
 import math
 import secrets
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from app.api.deps import require_role
 from app.db.session import get_db
 from app.models import (
     Customer,
+    GuestReservationAccess,
     Location,
     PricingRule,
     Reservation,
@@ -21,7 +23,18 @@ from app.models import (
     User,
     Vehicle,
 )
-from app.schemas.reservation import GuestReservationCreate, GuestReservationResponse, ReservationCreate, ReservationQuote, ReservationRead, ReservationStatusHistoryRead
+from app.schemas.reservation import (
+    GuestReservationAccessRequest,
+    GuestReservationAccessResponse,
+    GuestReservationCreate,
+    GuestReservationResponse,
+    ReservationCreate,
+    ReservationQuote,
+    ReservationRead,
+    ReservationStatusHistoryRead,
+)
+from app.core.config import get_settings
+from app.services.email import send_guest_reservation_access_email
 
 
 router = APIRouter(prefix="/reservations", tags=["Reservations"])
@@ -192,6 +205,14 @@ def create_guest_reservation(
     try:
         db.flush()
         _calculate_pricing(db, reservation)
+        access_token = secrets.token_urlsafe(32)
+        access_expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        access_record = GuestReservationAccess(
+            reservation_id=reservation.id,
+            token_hash=hashlib.sha256(access_token.encode("utf-8")).hexdigest(),
+            expires_at=access_expires_at,
+        )
+        db.add(access_record)
         db.add(ReservationStatusHistory(
             reservation_id=reservation.id,
             old_status=None,
@@ -204,10 +225,81 @@ def create_guest_reservation(
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The reservation could not be created because the booking details changed. Please request a new quote.")
     db.refresh(reservation)
+
+    settings = get_settings()
+    access_url = (
+        f"{settings.public_app_url.rstrip('/')}/guest-reservation#token={access_token}"
+        if settings.public_app_url
+        else ""
+    )
+    email_sent = bool(access_url) and send_guest_reservation_access_email(
+        recipient=str(data.email).strip().lower(),
+        reservation_number=reservation.reservation_number,
+        access_url=access_url,
+        expires_in_days=7,
+    )
+    if not email_sent:
+        access_record.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+
     return {
-        "message": "Your reservation request was received. It is pending payment and confirmation.",
+        "message": (
+            "Your reservation request was received. A private access link was sent to your email."
+            if email_sent
+            else "Your reservation request was saved, but the confirmation email could not be sent. Please contact JRIFGH."
+        ),
         "reservation_number": reservation.reservation_number,
         "reservation_status": reservation.reservation_status,
+        "total_price": reservation.total_price,
+        "currency": reservation.currency,
+        "email_sent": email_sent,
+        "email_expires_at": access_expires_at if email_sent else None,
+    }
+
+
+@router.post(
+    "/guest/access",
+    response_model=GuestReservationAccessResponse,
+    status_code=status.HTTP_200_OK,
+)
+def view_guest_reservation(
+    data: GuestReservationAccessRequest,
+    db: Session = Depends(get_db),
+):
+    """Return limited guest reservation details only for a valid private email token."""
+    token_hash = hashlib.sha256(data.token.encode("utf-8")).hexdigest()
+    access_record = db.scalar(
+        select(GuestReservationAccess).where(
+            GuestReservationAccess.token_hash == token_hash,
+            GuestReservationAccess.expires_at > datetime.now(timezone.utc),
+            GuestReservationAccess.revoked_at.is_(None),
+        )
+    )
+    if access_record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This private reservation link is invalid or has expired.",
+        )
+
+    reservation = db.get(Reservation, access_record.reservation_id)
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This private reservation link is invalid or has expired.",
+        )
+
+    return {
+        "reservation_number": reservation.reservation_number,
+        "reservation_status": reservation.reservation_status,
+        "customer_name": f"{reservation.customer.first_name} {reservation.customer.last_name}",
+        "vehicle_name": reservation.vehicle.name,
+        "vehicle_brand": reservation.vehicle.brand,
+        "vehicle_model": reservation.vehicle.model,
+        "pickup_location": f"{reservation.pickup_location.name}, {reservation.pickup_location.city}, {reservation.pickup_location.country}",
+        "return_location": f"{reservation.return_location.name}, {reservation.return_location.city}, {reservation.return_location.country}",
+        "pickup_datetime": reservation.pickup_datetime,
+        "return_datetime": reservation.return_datetime,
+        "rental_days": reservation.rental_days,
         "total_price": reservation.total_price,
         "currency": reservation.currency,
     }
