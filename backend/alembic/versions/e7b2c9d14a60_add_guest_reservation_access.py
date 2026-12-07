@@ -39,17 +39,5 @@ def upgrade() -> None:
         sa.UniqueConstraint("reservation_id"),
         sa.UniqueConstraint("token_hash"),
     )
-    op.create_index(
-        "ix_guest_reservation_access_token_hash",
-        "guest_reservation_access",
-        ["token_hash"],
-        unique=True,
-    )
-
-
 def downgrade() -> None:
-    op.drop_index(
-        "ix_guest_reservation_access_token_hash",
-        table_name="guest_reservation_access",
-    )
     op.drop_table("guest_reservation_access")
