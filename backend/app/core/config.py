@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     charipay_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
     naps_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
 
+    # Guest reservation email delivery. Secrets are supplied only through env files.
+    public_app_url: str | None = None
+    mail_smtp_host: str | None = None
+    mail_smtp_port: int = Field(default=587, ge=1, le=65535)
+    mail_smtp_username: str | None = None
+    mail_smtp_password: SecretStr | None = None
+    mail_from_email: str | None = None
+
     # Database configuration
     database_url: SecretStr | None = None
 
