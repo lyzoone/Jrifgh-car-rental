@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import VehiclePhotoManager from "@/app/components/admin/VehiclePhotoManager";
 
@@ -77,7 +77,7 @@ async function readError(response: Response) {
   return `Request failed (HTTP ${response.status}).`;
 }
 
-export default function AdminVehicleDetailsPage() {
+function AdminVehicleDetailsContent() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -264,5 +264,14 @@ export default function AdminVehicleDetailsPage() {
         )}
       </div>
     </main>
+  );
+}
+
+
+export default function AdminVehicleDetailsPage() {
+  return (
+    <Suspense fallback={<main style={{ padding: "48px 7%", minHeight: "75vh" }}>Loading vehicle details...</main>}>
+      <AdminVehicleDetailsContent />
+    </Suspense>
   );
 }
