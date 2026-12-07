@@ -22,7 +22,7 @@ class GuestReservationAccess(Base):
         unique=True,
     )
     token_hash: Mapped[str] = mapped_column(
-        String(64), nullable=False, unique=True, index=True
+        String(64), nullable=False, unique=True
     )
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
