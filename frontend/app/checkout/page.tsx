@@ -259,7 +259,7 @@ export default function CheckoutPage() {
                   <span style={{ display: "block", color: "#315b43", fontSize: "13px", marginTop: "5px" }}>Recorded total: <strong>{formatMad(Number(reservationResult.total_price))}</strong></span>
                   <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>Status: Pending — payment and final confirmation are not complete.</span>
                   {reservationResult.email_sent === true ? (
-                    <span style={{ display: "block", color: "#315b43", fontSize: "12px", marginTop: "8px" }}>We sent a private View My Reservation link to your email. It expires in 7 days. Please check your inbox.</span>
+                    <span style={{ display: "block", color: "#315b43", fontSize: "12px", marginTop: "8px" }}>We sent a private View My Reservation link to your email. It remains valid through your rental period. Please check your inbox.</span>
                   ) : reservationResult.email_sent === false ? (
                     <span style={{ display: "block", color: "#8a4b20", fontSize: "12px", marginTop: "8px" }}>Your reservation is saved, but the email could not be sent. Please contact JRIFGH and provide your reference.</span>
                   ) : (
