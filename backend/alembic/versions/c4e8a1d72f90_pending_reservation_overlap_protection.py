@@ -43,32 +43,38 @@ def upgrade() -> None:
             "Resolve these reservations, then rerun the migration."
         )
 
-    op.drop_constraint(
-        "ex_reservations_no_confirmed_vehicle_overlap",
-        "reservations",
-        type_="exclude",
+    # Alembic's generic drop_constraint does not support PostgreSQL EXCLUDE
+    # constraints via type_="exclude", so use PostgreSQL DDL directly.
+    op.execute(
+        "ALTER TABLE reservations "
+        "DROP CONSTRAINT ex_reservations_no_confirmed_vehicle_overlap"
     )
-    op.create_exclude_constraint(
-        "ex_reservations_no_active_vehicle_overlap",
-        "reservations",
-        ("vehicle_id", "="),
-        (sa.text("tstzrange(pickup_datetime, return_datetime, '[)')"), "&&"),
-        where=sa.text("reservation_status IN ('Pending', 'Confirmed')"),
-        using="gist",
+    op.execute(
+        """
+        ALTER TABLE reservations
+        ADD CONSTRAINT ex_reservations_no_active_vehicle_overlap
+        EXCLUDE USING gist (
+            vehicle_id WITH =,
+            tstzrange(pickup_datetime, return_datetime, '[)') WITH &&
+        )
+        WHERE (reservation_status IN ('Pending', 'Confirmed'))
+        """
     )
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "ex_reservations_no_active_vehicle_overlap",
-        "reservations",
-        type_="exclude",
+    op.execute(
+        "ALTER TABLE reservations "
+        "DROP CONSTRAINT ex_reservations_no_active_vehicle_overlap"
     )
-    op.create_exclude_constraint(
-        "ex_reservations_no_confirmed_vehicle_overlap",
-        "reservations",
-        ("vehicle_id", "="),
-        (sa.text("tstzrange(pickup_datetime, return_datetime, '[)')"), "&&"),
-        where=sa.text("reservation_status = 'Confirmed'"),
-        using="gist",
+    op.execute(
+        """
+        ALTER TABLE reservations
+        ADD CONSTRAINT ex_reservations_no_confirmed_vehicle_overlap
+        EXCLUDE USING gist (
+            vehicle_id WITH =,
+            tstzrange(pickup_datetime, return_datetime, '[)') WITH &&
+        )
+        WHERE (reservation_status = 'Confirmed')
+        """
     )
