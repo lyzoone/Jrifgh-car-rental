@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 type Reservation = {
@@ -21,7 +21,7 @@ const money = (value: string | number, currency: string) =>
   `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))} ${currency}`;
 const dateTime = (value: string) => new Date(value).toLocaleString();
 
-export default function AdminReservationDetailsPage() {
+function AdminReservationDetailsContent() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [reservation, setReservation] = useState<Reservation | null>(null);
@@ -171,5 +171,14 @@ export default function AdminReservationDetailsPage() {
         </>}
       </div>
     </main>
+  );
+}
+
+
+export default function AdminReservationDetailsPage() {
+  return (
+    <Suspense fallback={<main style={{ padding: "48px 7%", minHeight: "75vh" }}>Loading reservation details...</main>}>
+      <AdminReservationDetailsContent />
+    </Suspense>
   );
 }
