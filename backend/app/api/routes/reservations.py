@@ -206,7 +206,10 @@ def create_guest_reservation(
         db.flush()
         _calculate_pricing(db, reservation)
         access_token = secrets.token_urlsafe(32)
-        access_expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        access_expires_at = max(
+            datetime.now(timezone.utc) + timedelta(days=30),
+            data.return_datetime.astimezone(timezone.utc) + timedelta(days=30),
+        )
         access_record = GuestReservationAccess(
             reservation_id=reservation.id,
             token_hash=hashlib.sha256(access_token.encode("utf-8")).hexdigest(),
@@ -236,7 +239,7 @@ def create_guest_reservation(
         recipient=str(data.email).strip().lower(),
         reservation_number=reservation.reservation_number,
         access_url=access_url,
-        expires_in_days=7,
+        expires_in_days=max(30, math.ceil((access_expires_at - datetime.now(timezone.utc)).total_seconds() / 86400)),
     )
     if not email_sent:
         access_record.revoked_at = datetime.now(timezone.utc)
