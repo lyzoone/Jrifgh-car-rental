@@ -138,7 +138,7 @@ def test_guest_cannot_view_reservation_with_reference_instead_of_private_token(
         "/api/v1/reservations/guest/access",
         json={"token": reservation.reservation_number},
     )
-    assert response.status_code == 404
+    assert response.status_code == 422
 
 
 def test_expired_guest_reservation_link_is_rejected(
