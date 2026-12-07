@@ -178,3 +178,26 @@ class GuestReservationResponse(BaseModel):
     reservation_status: ReservationStatus
     total_price: Decimal
     currency: str
+    email_sent: bool
+    email_expires_at: datetime | None = None
+
+
+class GuestReservationAccessRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=32, max_length=200)
+
+
+class GuestReservationAccessResponse(BaseModel):
+    reservation_number: str
+    reservation_status: ReservationStatus
+    customer_name: str
+    vehicle_name: str
+    vehicle_brand: str
+    vehicle_model: str
+    pickup_location: str
+    return_location: str
+    pickup_datetime: datetime
+    return_datetime: datetime
+    rental_days: int
+    total_price: Decimal
+    currency: str
