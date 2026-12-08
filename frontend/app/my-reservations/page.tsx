@@ -31,6 +31,8 @@ export default function MyReservationsPage() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +62,49 @@ export default function MyReservationsPage() {
     return () => { cancelled = true; };
   }, []);
 
+  async function cancelReservation(reservation: Reservation) {
+    const confirmed = window.confirm(
+      `Cancel reservation ${reservation.reservation_number}? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setCancelError("");
+    setCancellingId(reservation.id);
+    try {
+      const response = await fetch(
+        `/api/v1/reservations/${reservation.id}/cancel`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : "The reservation could not be cancelled."
+        );
+      }
+      setReservations((current) =>
+        current.map((item) =>
+          item.id === reservation.id
+            ? { ...item, reservation_status: "Cancelled" }
+            : item
+        )
+      );
+    } catch (err) {
+      setCancelError(
+        err instanceof Error
+          ? err.message
+          : "The reservation could not be cancelled."
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   return (
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
@@ -70,6 +115,12 @@ export default function MyReservationsPage() {
         </div>
 
         <div style={{ maxWidth: "1050px", margin: "0 auto" }}>
+          {cancelError && (
+            <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "14px 18px", marginBottom: "14px", color: "#963b32", fontSize: "13px" }}>
+              {cancelError}
+            </div>
+          )}
+
           {loading ? (
             <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center", color: "#66737b" }}>
               Loading your reservations...
@@ -108,6 +159,27 @@ export default function MyReservationsPage() {
                     >
                       View Reservation Details →
                     </a>
+                    {reservation.reservation_status === "Pending" && (
+                      <button
+                        type="button"
+                        onClick={() => void cancelReservation(reservation)}
+                        disabled={cancellingId === reservation.id}
+                        style={{
+                          marginLeft: "18px",
+                          border: "1px solid #b94b42",
+                          borderRadius: "5px",
+                          background: "#fff",
+                          color: "#963b32",
+                          padding: "8px 12px",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          cursor: cancellingId === reservation.id ? "wait" : "pointer",
+                          opacity: cancellingId === reservation.id ? 0.6 : 1,
+                        }}
+                      >
+                        {cancellingId === reservation.id ? "Cancelling..." : "Cancel Reservation"}
+                      </button>
+                    )}
                   </div>
                 </article>
               ))}
