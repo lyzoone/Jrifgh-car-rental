@@ -180,6 +180,7 @@ class GuestReservationResponse(BaseModel):
     currency: str
     email_sent: bool
     email_expires_at: datetime | None = None
+    access_token: str = Field(min_length=32, max_length=200)
 
 
 class GuestReservationAccessRequest(BaseModel):
