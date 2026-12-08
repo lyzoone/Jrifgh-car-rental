@@ -82,6 +82,18 @@ def payment_setup(db_session):
         luggage_capacity=3,
         availability_status="Available",
     )
+    other_vehicle = Vehicle(
+        name="Other Payment Test Car",
+        brand="Renault",
+        model="Clio",
+        category="Economy",
+        daily_rate=Decimal("250.00"),
+        transmission="Manual",
+        fuel_type="Petrol",
+        seats=5,
+        luggage_capacity=3,
+        availability_status="Available",
+    )
     location = Location(
         name="Payment Test Office",
         location_type="Office",
@@ -92,14 +104,14 @@ def payment_setup(db_session):
         return_available=True,
         is_active=True,
     )
-    db_session.add_all([customer, user, other_customer, other_user, admin, vehicle, location])
+    db_session.add_all([customer, user, other_customer, other_user, admin, vehicle, other_vehicle, location])
     db_session.flush()
 
-    def create_reservation(owner):
+    def create_reservation(owner, reservation_vehicle):
         reservation = Reservation(
             reservation_number=f"JR-{uuid.uuid4().hex[:12].upper()}",
             customer_id=owner.id,
-            vehicle_id=vehicle.id,
+            vehicle_id=reservation_vehicle.id,
             pickup_location_id=location.id,
             return_location_id=location.id,
             pickup_datetime=datetime(2036, 5, 10, 10, tzinfo=timezone.utc),
@@ -118,8 +130,8 @@ def payment_setup(db_session):
         db_session.flush()
         return reservation
 
-    own_reservation = create_reservation(customer)
-    other_reservation = create_reservation(other_customer)
+    own_reservation = create_reservation(customer, vehicle)
+    other_reservation = create_reservation(other_customer, other_vehicle)
 
     own_payment = Payment(
         reservation_id=own_reservation.id,
