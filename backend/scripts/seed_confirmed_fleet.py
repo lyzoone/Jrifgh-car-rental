@@ -87,7 +87,7 @@ FLEET = [
         "transmission": "Automatic",
         "fuel_type": "Diesel",
         "seats": 5,
-        "luggage_capacity": 3,
+        "luggage_capacity": 2,
         "availability_status": "Available",
         "photo": "/vehicles/IMG-20260201-WA0032.jpeg",
         "alt_text": "Hyundai Tucson",
