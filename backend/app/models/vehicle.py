@@ -17,6 +17,7 @@ class Vehicle(Base):
     __table_args__ = (
         CheckConstraint("daily_rate >= 0", name="ck_vehicles_daily_rate_nonnegative"),
         CheckConstraint("seats > 0", name="ck_vehicles_seats_positive"),
+        CheckConstraint("doors > 0", name="ck_vehicles_doors_positive"),
         CheckConstraint("luggage_capacity >= 0", name="ck_vehicles_luggage_nonnegative"),
         CheckConstraint(
             "availability_status IN ('Available', 'Rented', 'Maintenance')",
@@ -30,6 +31,7 @@ class Vehicle(Base):
     model: Mapped[str] = mapped_column(String(50), nullable=False)
     category: Mapped[str] = mapped_column(String(50), nullable=False)
     year: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    doors: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=4, server_default="4")
     daily_rate: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     transmission: Mapped[str] = mapped_column(String(20), nullable=False)
     fuel_type: Mapped[str] = mapped_column(String(20), nullable=False)
