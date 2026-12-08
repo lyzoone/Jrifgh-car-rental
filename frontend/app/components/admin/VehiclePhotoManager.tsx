@@ -207,8 +207,8 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       <form onSubmit={addPhoto} style={{ display: "grid", gap: "10px", borderTop: "1px solid #e8edef", paddingTop: "17px" }}>
         <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Add a photo</h3>
         <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
-          IMAGE URL
-          <input required type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="https://…" style={fieldStyle} />
+          IMAGE PATH OR URL
+          <input required type="text" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="/vehicles/your-photo.jpeg or https://…" style={fieldStyle} />
         </label>
         <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
           ALT TEXT (OPTIONAL)
