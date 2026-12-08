@@ -11,6 +11,7 @@ type Vehicle = {
   model: string;
   category: string;
   year: number | null;
+  doors: number;
   daily_rate: string | number;
   transmission: string;
   fuel_type: string;
@@ -26,6 +27,7 @@ type VehicleForm = {
   model: string;
   category: string;
   year: string;
+  doors: string;
   daily_rate: string;
   transmission: string;
   fuel_type: string;
@@ -61,6 +63,7 @@ function toForm(vehicle: Vehicle): VehicleForm {
     model: vehicle.model,
     category: vehicle.category,
     year: vehicle.year == null ? "" : String(vehicle.year),
+    doors: String(vehicle.doors),
     daily_rate: String(vehicle.daily_rate),
     transmission: vehicle.transmission,
     fuel_type: vehicle.fuel_type,
@@ -133,6 +136,7 @@ function AdminVehicleDetailsContent() {
       model: form.model.trim(),
       category: form.category.trim(),
       year: form.year.trim() ? Number(form.year) : null,
+      doors: Number(form.doors),
       daily_rate: Number(form.daily_rate),
       transmission: form.transmission,
       fuel_type: form.fuel_type,
@@ -213,6 +217,7 @@ function AdminVehicleDetailsContent() {
                       <label style={labelStyle}>Model<input required maxLength={50} value={form.model} onChange={(event) => updateField("model", event.target.value)} style={fieldStyle} /></label>
                       <label style={labelStyle}>Category<input required maxLength={50} value={form.category} onChange={(event) => updateField("category", event.target.value)} style={fieldStyle} /></label>
                       <label style={labelStyle}>Year (optional)<input type="number" min="1" max="2100" value={form.year} onChange={(event) => updateField("year", event.target.value)} style={fieldStyle} /></label>
+                      <label style={labelStyle}>Doors<input required type="number" min="1" value={form.doors} onChange={(event) => updateField("doors", event.target.value)} style={fieldStyle} /></label>
                       <label style={labelStyle}>Daily rental rate (MAD)<input required type="number" min="0" step="0.01" value={form.daily_rate} onChange={(event) => updateField("daily_rate", event.target.value)} style={fieldStyle} /></label>
                       <label style={labelStyle}>Transmission<select value={form.transmission} onChange={(event) => updateField("transmission", event.target.value)} style={fieldStyle}><option>Manual</option><option>Automatic</option></select></label>
                       <label style={labelStyle}>Fuel type<select value={form.fuel_type} onChange={(event) => updateField("fuel_type", event.target.value)} style={fieldStyle}><option>Diesel</option><option>Petrol</option><option>Hybrid</option><option>Electric</option></select></label>
@@ -237,6 +242,7 @@ function AdminVehicleDetailsContent() {
                       ["Daily rental price", `${vehicle.daily_rate} MAD`],
                       ["Transmission", vehicle.transmission],
                       ["Fuel type", vehicle.fuel_type],
+                      ["Number of doors", vehicle.doors],
                       ["Number of seats", vehicle.seats],
                       ["Luggage capacity", vehicle.luggage_capacity],
                       ["Availability", vehicle.availability_status],
