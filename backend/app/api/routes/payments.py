@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 import re
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from app.api.deps import require_role
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.models import (
+    GuestReservationAccess,
     Payment,
     PaymentWebhookEvent,
     Reservation,
@@ -31,6 +33,8 @@ from app.services.payment_providers import (
     get_payment_provider,
 )
 from app.schemas.payment import (
+    GuestPaymentCheckoutCreate,
+    GuestSandboxPaymentComplete,
     PaymentCheckoutCreate,
     PaymentCheckoutRead,
     PaymentRead,
@@ -135,6 +139,39 @@ def _checkout_response(
     )
 
 
+def _get_guest_reservation(
+    db: Session, token: str, *, lock: bool = False
+) -> Reservation:
+    """Resolve a guest reservation only from its private, expiring bearer token."""
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    statement = select(GuestReservationAccess).where(
+        GuestReservationAccess.token_hash == token_hash,
+        GuestReservationAccess.expires_at > datetime.now(timezone.utc),
+        GuestReservationAccess.revoked_at.is_(None),
+    )
+    if lock:
+        statement = statement.with_for_update()
+    access = db.scalar(statement)
+    if access is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This private reservation link is invalid or has expired.",
+        )
+
+    reservation_statement = select(Reservation).where(
+        Reservation.id == access.reservation_id
+    )
+    if lock:
+        reservation_statement = reservation_statement.with_for_update()
+    reservation = db.scalar(reservation_statement)
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This private reservation link is invalid or has expired.",
+        )
+    return reservation
+
+
 @router.post(
     "/checkout",
     response_model=PaymentCheckoutRead,
@@ -236,6 +273,85 @@ def create_checkout(
             detail="The sandbox checkout could not be created. Please try again.",
         )
 
+    db.refresh(payment)
+    return _checkout_response(payment, provider)
+
+
+@router.post(
+    "/guest/checkout",
+    response_model=PaymentCheckoutRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_guest_checkout(
+    data: GuestPaymentCheckoutCreate,
+    db: Session = Depends(get_db),
+):
+    """Create checkout for a guest reservation using its private access token."""
+    provider = _get_checkout_provider()
+    reservation = _get_guest_reservation(db, data.token, lock=True)
+
+    if reservation.reservation_status != "Pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only pending reservations can enter checkout.",
+        )
+
+    payments = db.scalars(
+        select(Payment)
+        .where(Payment.reservation_id == reservation.id)
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
+        .with_for_update()
+    ).all()
+
+    if any(
+        payment.payment_status in {
+            "Paid", "Partially Paid", "Partially Refunded", "Refunded"
+        }
+        for payment in payments
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This reservation already has a successful payment.",
+        )
+
+    pending = next(
+        (
+            payment for payment in payments
+            if payment.payment_status == "Pending"
+            and payment.payment_provider == provider.payment_provider
+        ),
+        None,
+    )
+    if pending is not None:
+        return _checkout_response(pending, provider)
+
+    if any(
+        payment.payment_status == "Pending"
+        and payment.payment_provider != provider.payment_provider
+        for payment in payments
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A checkout is already pending with another payment provider.",
+        )
+
+    payment = Payment(
+        reservation_id=reservation.id,
+        amount=reservation.total_price,
+        currency=reservation.currency,
+        payment_method="Card",
+        payment_provider=provider.payment_provider,
+        payment_status="Pending",
+    )
+    db.add(payment)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The guest checkout could not be created. Please try again.",
+        )
     db.refresh(payment)
     return _checkout_response(payment, provider)
 
@@ -353,6 +469,88 @@ def complete_sandbox_payment(
             detail="The reservation could not be confirmed. The vehicle may have been booked by someone else.",
         )
 
+    db.refresh(payment)
+    return payment
+
+
+@router.post(
+    "/guest/{payment_id}/sandbox/complete",
+    response_model=PaymentRead,
+    status_code=status.HTTP_200_OK,
+)
+def complete_guest_sandbox_payment(
+    payment_id: UUID,
+    data: GuestSandboxPaymentComplete,
+    db: Session = Depends(get_db),
+):
+    """Complete a guest sandbox payment only with its matching private token."""
+    provider = _require_sandbox_provider()
+    reservation = _get_guest_reservation(db, data.token, lock=True)
+
+    payment = db.scalar(
+        select(Payment)
+        .where(
+            Payment.id == payment_id,
+            Payment.reservation_id == reservation.id,
+        )
+        .with_for_update()
+    )
+    if payment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found.",
+        )
+
+    provider_result = provider.simulate_payment_result(data.outcome)
+    if payment.payment_status == provider_result.payment_status:
+        return payment
+    if payment.payment_status != "Pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This payment has already reached a different final status.",
+        )
+
+    if provider_result.payment_status == "Failed":
+        payment.payment_status = "Failed"
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The guest sandbox payment result could not be saved.",
+            )
+        db.refresh(payment)
+        return payment
+
+    if reservation.reservation_status != "Pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The reservation is no longer pending and cannot be confirmed by this payment.",
+        )
+
+    _ensure_vehicle_available_for_confirmation(db, reservation)
+    payment.payment_status = "Paid"
+    payment.transaction_reference = provider_result.transaction_reference
+    payment.paid_at = datetime.now(timezone.utc)
+    reservation.reservation_status = "Confirmed"
+    db.add(
+        ReservationStatusHistory(
+            reservation_id=reservation.id,
+            old_status="Pending",
+            new_status="Confirmed",
+            changed_by_user_id=None,
+            change_reason="Guest sandbox payment simulated successfully.",
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The reservation could not be confirmed. The vehicle may have been booked by someone else.",
+        )
     db.refresh(payment)
     return payment
 
