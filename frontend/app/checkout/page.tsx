@@ -166,6 +166,7 @@ export default function CheckoutPage() {
         const detail = typeof result.detail === "string" ? result.detail : "Your reservation could not be submitted. Please review your details and try again.";
         throw new Error(detail);
       }
+      setReservationResult(result as GuestReservationResult);
       if (isSignedIn) {
         if (typeof result.id !== "string") {
           throw new Error("Your reservation was saved, but its secure payment page could not be opened. Please use My Reservations.");
