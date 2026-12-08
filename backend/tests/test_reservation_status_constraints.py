@@ -62,7 +62,7 @@ class TestReservationStatusConstraints(unittest.TestCase):
             self.transaction.rollback()
         self.connection.close()
 
-    def make_reservation(self, status):
+    def make_reservation(self, status, day_offset=0):
         return Reservation(
             reservation_number=f"TEST-{uuid.uuid4().hex[:12]}",
             customer_id=self.customer.id,
@@ -70,10 +70,10 @@ class TestReservationStatusConstraints(unittest.TestCase):
             pickup_location_id=self.location.id,
             return_location_id=self.location.id,
             pickup_datetime=datetime(
-                2030, 1, 10, 10, tzinfo=timezone.utc
+                2030, 1, 10 + day_offset, 10, tzinfo=timezone.utc
             ),
             return_datetime=datetime(
-                2030, 1, 11, 10, tzinfo=timezone.utc
+                2030, 1, 11 + day_offset, 10, tzinfo=timezone.utc
             ),
             rental_days=1,
             daily_rate=Decimal("300.00"),
@@ -94,9 +94,9 @@ class TestReservationStatusConstraints(unittest.TestCase):
             "Completed",
         ]
 
-        for status in valid_statuses:
+        for day_offset, status in enumerate(valid_statuses):
             with self.subTest(status=status):
-                reservation = self.make_reservation(status)
+                reservation = self.make_reservation(status, day_offset=day_offset)
                 self.session.add(reservation)
                 self.session.flush()
 
