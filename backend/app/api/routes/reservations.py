@@ -241,10 +241,6 @@ def create_guest_reservation(
         access_url=access_url,
         expires_in_days=max(30, math.ceil((access_expires_at - datetime.now(timezone.utc)).total_seconds() / 86400)),
     )
-    if not email_sent:
-        access_record.revoked_at = datetime.now(timezone.utc)
-        db.commit()
-
     return {
         "message": (
             "Your reservation request was received. A private access link was sent to your email."
@@ -256,7 +252,8 @@ def create_guest_reservation(
         "total_price": reservation.total_price,
         "currency": reservation.currency,
         "email_sent": email_sent,
-        "email_expires_at": access_expires_at if email_sent else None,
+        "email_expires_at": access_expires_at,
+        "access_token": access_token,
     }
 
 
