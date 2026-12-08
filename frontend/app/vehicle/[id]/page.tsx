@@ -127,7 +127,7 @@ async function VehicleDetailsPageContent({
             </p>
 
             <a
-              href={`/booking?vehicle_id=${vehicle.id}`}
+              href="/booking"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
