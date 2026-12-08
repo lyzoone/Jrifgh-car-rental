@@ -451,11 +451,20 @@ def get_reservation_status_history(
         )
 
     statement = (
-        select(ReservationStatusHistory)
+        select(ReservationStatusHistory, User.email, User.role)
+        .outerjoin(User, User.id == ReservationStatusHistory.changed_by_user_id)
         .where(ReservationStatusHistory.reservation_id == reservation_id)
         .order_by(ReservationStatusHistory.created_at, ReservationStatusHistory.id)
     )
-    return db.scalars(statement).all()
+    rows = db.execute(statement).all()
+    return [
+        {
+            **ReservationStatusHistoryRead.model_validate(history).model_dump(),
+            "changed_by_email": email,
+            "changed_by_role": role,
+        }
+        for history, email, role in rows
+    ]
 
 
 @router.get(
