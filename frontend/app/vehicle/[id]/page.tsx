@@ -45,10 +45,9 @@ async function VehicleDetailsPageContent({
 
   const primaryPhoto =
     vehicle.photos?.find((photo) => photo.is_primary) ?? vehicle.photos?.[0];
-  const fallbackImages = vehicle.photos?.length
-    ? []
-    : getVehicleFallbackImages(vehicle);
-  const mainImageUrl = primaryPhoto?.image_url ?? fallbackImages[0];
+  const fallbackImages = getVehicleFallbackImages(vehicle);
+  const fallbackImage = fallbackImages[0];
+  const mainImageUrl = primaryPhoto?.image_url ?? fallbackImage;
 
   return (
     <main>
@@ -72,6 +71,15 @@ async function VehicleDetailsPageContent({
                 src={mainImageUrl}
                 alt={primaryPhoto?.alt_text || vehicle.name}
                 style={{ width: "100%", minHeight: "300px", objectFit: "cover", borderRadius: "16px" }}
+                onError={(event) => {
+                  const image = event.currentTarget;
+                  if (fallbackImage && image.dataset.fallbackApplied !== "true") {
+                    image.dataset.fallbackApplied = "true";
+                    image.src = fallbackImage;
+                  } else {
+                    image.style.display = "none";
+                  }
+                }}
               />
             ) : (
               <div
