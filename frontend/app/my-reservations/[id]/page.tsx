@@ -303,7 +303,7 @@ function ReservationDetailsContent() {
               </div>
 
 
-              {reservation.reservation_status === "Pending" && (
+              {(reservation.reservation_status === "Pending" || paymentMessage) && (
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
                   <h3 style={{ margin: "0 0 10px", color: "#17323b", fontSize: "17px" }}>Payment</h3>
                   <p style={{ color: "#66737b", fontSize: "13px", lineHeight: 1.7, margin: "0 0 14px" }}>
