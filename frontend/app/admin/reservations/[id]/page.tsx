@@ -16,6 +16,7 @@ type Customer = { first_name: string; last_name: string; email: string; phone: s
 type Vehicle = { name: string; brand: string; model: string; category: string; year: number | null; transmission: string; fuel_type: string; seats: number; daily_rate: string | number };
 type Location = { name: string; address: string; city: string; country: string; meeting_instructions: string | null };
 type History = { old_status: string | null; new_status: string; change_reason: string | null; created_at: string };
+type Payment = { id: string; reservation_id: string; amount: string | number; currency: string; payment_status: string; payment_provider: string; paid_at: string | null; created_at: string };
 
 const money = (value: string | number, currency: string) =>
   `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))} ${currency}`;
@@ -30,6 +31,7 @@ function AdminReservationDetailsContent() {
   const [pickup, setPickup] = useState<Location | null>(null);
   const [dropoff, setDropoff] = useState<Location | null>(null);
   const [history, setHistory] = useState<History[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -46,21 +48,24 @@ function AdminReservationDetailsContent() {
         throw new Error(`Could not load reservation (HTTP ${response.status}).`);
       }
       const record: Reservation = await response.json();
-      const [customerResponse, vehicleResponse, pickupResponse, returnResponse, historyResponse] = await Promise.all([
+      const [customerResponse, vehicleResponse, pickupResponse, returnResponse, historyResponse, paymentsResponse] = await Promise.all([
         fetch(`/api/v1/admin/customers/${record.customer_id}`, { cache: "no-store", credentials: "same-origin" }),
         fetch(`/api/v1/admin/vehicles/${record.vehicle_id}`, { cache: "no-store", credentials: "same-origin" }),
         fetch(`/api/v1/admin/locations/${record.pickup_location_id}`, { cache: "no-store", credentials: "same-origin" }),
         fetch(`/api/v1/admin/locations/${record.return_location_id}`, { cache: "no-store", credentials: "same-origin" }),
         fetch(`/api/v1/admin/reservations/${encodeURIComponent(id)}/status-history`, { cache: "no-store", credentials: "same-origin" }),
+        fetch("/api/v1/admin/payments", { cache: "no-store", credentials: "same-origin" }),
       ]);
       const related = await Promise.all([customerResponse, vehicleResponse, pickupResponse, returnResponse].map(async (res) => res.ok ? res.json() : null));
       const historyData = historyResponse.ok ? await historyResponse.json() : [];
+      const paymentData: Payment[] = paymentsResponse.ok ? await paymentsResponse.json() : [];
       setReservation(record);
       setCustomer(related[0]);
       setVehicle(related[1]);
       setPickup(related[2]);
       setDropoff(related[3]);
       setHistory(historyData);
+      setPayments(paymentData.filter((payment) => payment.id && paymentData && payment.reservation_id === record.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load reservation details.");
     } finally {
@@ -94,6 +99,7 @@ function AdminReservationDetailsContent() {
     }
   }
 
+  const paidTotal = payments.filter((payment) => payment.payment_status === "Paid" && payment.currency === reservation?.currency).reduce((total, payment) => total + Number(payment.amount), 0);
   const labelStyle = { margin: "0 0 6px", color: "#879197", fontSize: "9px", fontWeight: 800 as const, letterSpacing: ".5px" };
   const valueStyle = { margin: 0, color: "#43535b", fontSize: "12px", lineHeight: 1.7 };
 
@@ -159,12 +165,16 @@ function AdminReservationDetailsContent() {
               <h2 style={{ margin: "0 0 9px", color: "#23323a", fontSize: "16px" }}>Reservation Actions</h2>
               <p style={{ margin: "0 0 16px", color: "#718087", fontSize: "11px", lineHeight: 1.7 }}>Manage the booking status. A reservation must not be confirmed until payment has been verified.</p>
               {reservation.reservation_status === "Pending" && <>
-                <button type="button" disabled style={{ width: "100%", padding: "12px 10px", marginBottom: "9px", border: "1px solid #e3e9eb", borderRadius: "3px", background: "#f5f8f8", color: "#9aa4a8", fontSize: "10px", fontWeight: 800 }}>CONFIRM (PAYMENT NOT CONNECTED)</button>
+                <button type="button" disabled={saving || paidTotal < Number(reservation.total_price)} onClick={() => void changeStatus("Confirmed")} style={{ width: "100%", padding: "12px 10px", marginBottom: "9px", border: "1px solid #cfe3d5", borderRadius: "3px", background: paidTotal >= Number(reservation.total_price) ? "#edf8f1" : "#f5f8f8", color: paidTotal >= Number(reservation.total_price) ? "#23633b" : "#9aa4a8", fontSize: "10px", fontWeight: 800, cursor: saving || paidTotal < Number(reservation.total_price) ? "not-allowed" : "pointer" }}>{saving ? "SAVING..." : paidTotal >= Number(reservation.total_price) ? "CONFIRM RESERVATION" : "PAYMENT REQUIRED BEFORE CONFIRMATION"}</button>
                 <button type="button" disabled={saving} onClick={() => void changeStatus("Cancelled")} style={{ width: "100%", padding: "12px 10px", border: "1px solid #ead5d2", borderRadius: "3px", background: "#fff7f6", color: "#963b32", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "CANCEL RESERVATION"}</button>
               </>}
               {reservation.reservation_status === "Confirmed" && <button type="button" disabled={saving} onClick={() => void changeStatus("Completed")} style={{ width: "100%", padding: "12px 10px", border: "1px solid #d5e5e8", borderRadius: "3px", background: "#eaf5f6", color: "#087c8b", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>MARK AS COMPLETED</button>}
               {["Cancelled", "Completed"].includes(reservation.reservation_status) && <p style={{ color: "#718087", fontSize: "11px" }}>This reservation is in a final status and cannot be changed.</p>}
-              <div style={{ marginTop: "18px", padding: "13px", background: "#f5f8f8", borderRadius: "4px" }}><p style={{ margin: "0 0 5px", color: "#879197", fontSize: "9px", fontWeight: 800 }}>PAYMENT</p><p style={{ margin: 0, color: "#43535b", fontSize: "11px", lineHeight: 1.6 }}>No payment has been collected or verified by JRIFGH yet.</p></div>
+              <div style={{ marginTop: "18px", padding: "13px", background: "#f5f8f8", borderRadius: "4px" }}>
+                <p style={{ margin: "0 0 8px", color: "#879197", fontSize: "9px", fontWeight: 800 }}>PAYMENT RECORDS</p>
+                {payments.length === 0 ? <p style={{ margin: 0, color: "#43535b", fontSize: "11px", lineHeight: 1.6 }}>No payment records found.</p> : payments.map((payment) => <div key={payment.id} style={{ padding: "7px 0", borderBottom: "1px solid #e3e9eb", color: "#43535b", fontSize: "11px", lineHeight: 1.6 }}><strong>{payment.payment_status}</strong><br />{money(payment.amount, payment.currency)} · {payment.payment_provider}</div>)}
+                <p style={{ margin: "9px 0 0", color: paidTotal >= Number(reservation.total_price) ? "#23633b" : "#8a6827", fontSize: "10px", lineHeight: 1.6 }}>{paidTotal >= Number(reservation.total_price) ? "Full payment verified. Reservation may be confirmed." : `Verified paid: ${money(paidTotal, reservation.currency)} of ${money(reservation.total_price, reservation.currency)}. Full payment is required before confirmation.`}</p>
+              </div>
               <a href="/admin/reservations" style={{ display: "block", marginTop: "18px", textAlign: "center", color: "#087c8b", fontSize: "10px", fontWeight: 800 }}>Return to reservations</a>
             </aside>
           </div>
