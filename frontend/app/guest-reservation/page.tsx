@@ -202,6 +202,22 @@ export default function GuestReservationPage() {
                 <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "7px 13px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
               </div>
 
+              {reservation.reservation_status === "Confirmed" && (
+                <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "10px", padding: "22px", marginTop: "20px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "50%", background: "#d8eee0", color: "#17633b", fontSize: "23px", fontWeight: 800 }}>✓</span>
+                    <div>
+                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>Your reservation is confirmed!</strong>
+                      <span style={{ color: "#315b43", fontSize: "13px" }}>Your booking is confirmed. Keep this reference for your records.</span>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "18px" }}>
+                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>Print / Save Confirmation</button>
+                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>Return to Homepage</a>
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: "grid", gap: "14px", marginTop: "20px" }}>
                 <DetailRow label="Customer" value={reservation.customer_name} />
                 <DetailRow label="Vehicle" value={`${reservation.vehicle_brand} ${reservation.vehicle_model} · ${reservation.vehicle_name}`} />
