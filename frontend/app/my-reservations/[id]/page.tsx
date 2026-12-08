@@ -24,6 +24,19 @@ type Reservation = {
   created_at: string;
 };
 
+
+type PaymentCheckout = {
+  payment_id: string;
+  reservation_id: string;
+  amount: string | number;
+  currency: string;
+  payment_provider: string;
+  payment_status: "Pending";
+  mode: "sandbox" | "live";
+  checkout_url?: string | null;
+  sandbox_completion_path?: string | null;
+};
+
 type ReservationStatusHistory = {
   id: string;
   old_status: string | null;
@@ -74,6 +87,10 @@ function ReservationDetailsContent() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [paymentCheckout, setPaymentCheckout] = useState<PaymentCheckout | null>(null);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [paymentError, setPaymentError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +139,70 @@ function ReservationDetailsContent() {
     if (params.id) void loadDetails();
     return () => { cancelled = true; };
   }, [params.id]);
+
+
+  async function startSandboxCheckout() {
+    if (!reservation || paymentLoading) return;
+    setPaymentLoading(true);
+    setPaymentError("");
+    setPaymentMessage("");
+    try {
+      const response = await fetch("/api/v1/payments/checkout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ reservation_id: reservation.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "Checkout could not be started.");
+      }
+      const checkout = result as PaymentCheckout;
+      if (checkout.mode !== "sandbox" || !checkout.sandbox_completion_path) {
+        throw new Error("A sandbox payment session was not returned. No payment was made.");
+      }
+      setPaymentCheckout(checkout);
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "Checkout could not be started.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  }
+
+  async function completeSandboxPayment(outcome: "success" | "failure") {
+    if (!paymentCheckout || paymentLoading) return;
+    setPaymentLoading(true);
+    setPaymentError("");
+    setPaymentMessage("");
+    try {
+      const response = await fetch(paymentCheckout.sandbox_completion_path!, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ outcome }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "The sandbox result could not be recorded.");
+      }
+      if (result.payment_status === "Paid") {
+        setReservation((current) => current ? { ...current, reservation_status: "Confirmed" } : current);
+        setPaymentMessage("Sandbox payment successful. Payment recorded and reservation confirmed.");
+        setPaymentCheckout(null);
+      } else if (result.payment_status === "Failed") {
+        setPaymentMessage("Sandbox payment marked as Failed. Your reservation remains Pending.");
+        setPaymentCheckout(null);
+      } else {
+        throw new Error("The payment result was not final. Please refresh and check the payment status.");
+      }
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "The sandbox result could not be recorded.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  }
 
   const pickup = locations.find((location) => location.id === reservation?.pickup_location_id);
   const returned = locations.find((location) => location.id === reservation?.return_location_id);
@@ -220,6 +301,38 @@ function ReservationDetailsContent() {
                   <span>Total</span><span>{money(reservation.total_price, reservation.currency)}</span>
                 </div>
               </div>
+
+
+              {reservation.reservation_status === "Pending" && (
+                <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                  <h3 style={{ margin: "0 0 10px", color: "#17323b", fontSize: "17px" }}>Payment</h3>
+                  <p style={{ color: "#66737b", fontSize: "13px", lineHeight: 1.7, margin: "0 0 14px" }}>
+                    Complete a simulated sandbox payment for this pending reservation. No real money or card details are used.
+                  </p>
+                  {paymentError && <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{paymentError}</p>}
+                  {paymentMessage && <p role="status" style={{ color: "#17633b", fontSize: "13px" }}>{paymentMessage}</p>}
+                  {!paymentCheckout ? (
+                    <button type="button" onClick={() => void startSandboxCheckout()} disabled={paymentLoading}
+                      style={{ border: 0, borderRadius: "6px", background: "#08717d", color: "#fff", padding: "12px 18px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer", opacity: paymentLoading ? 0.65 : 1 }}>
+                      {paymentLoading ? "Preparing checkout..." : "Pay Now (Sandbox)"}
+                    </button>
+                  ) : (
+                    <div>
+                      <p style={{ color: "#263b43", fontSize: "13px" }}>Sandbox checkout prepared: <strong>{money(paymentCheckout.amount, paymentCheckout.currency)}</strong></p>
+                      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                        <button type="button" onClick={() => void completeSandboxPayment("success")} disabled={paymentLoading}
+                          style={{ border: 0, borderRadius: "6px", background: "#17633b", color: "#fff", padding: "11px 16px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer" }}>
+                          {paymentLoading ? "Processing..." : "Simulate Successful Payment"}
+                        </button>
+                        <button type="button" onClick={() => void completeSandboxPayment("failure")} disabled={paymentLoading}
+                          style={{ border: "1px solid #963b32", borderRadius: "6px", background: "#fff", color: "#963b32", padding: "11px 16px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer" }}>
+                          Simulate Failed Payment
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {reservation.special_requests && (
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
