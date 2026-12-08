@@ -157,7 +157,15 @@ function AdminReservationDetailsContent() {
 
               <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
                 <h2 style={{ margin: "0 0 15px", color: "#23323a", fontSize: "16px" }}>Status History</h2>
-                {history.length === 0 ? <p style={valueStyle}>No status changes have been recorded yet.</p> : history.map((item, index) => <div key={`${item.created_at}-${index}`} style={{ padding: "10px 0", borderBottom: "1px solid #edf1f2", fontSize: "11px", color: "#526970" }}><strong style={{ color: "#263740" }}>{item.old_status ?? "Created"} → {item.new_status}</strong><br />{dateTime(item.created_at)}<br />Changed by: {item.changed_by_email ? (item.changed_by_role ?? "User") + " · " + item.changed_by_email : "System / user account unavailable"}{item.change_reason ? <><br />Reason: {item.change_reason}</> : null}</div>)}
+                {history.length === 0 ? <p style={valueStyle}>No status changes have been recorded yet.</p> : history.map((item, index) => <div key={`${item.created_at}-${index}`} style={{ padding: "10px 0", borderBottom: "1px solid #edf1f2", fontSize: "11px", color: "#526970" }}><strong style={{ color: "#263740" }}>{item.old_status ?? "Created"} → {item.new_status}</strong><br />{dateTime(item.created_at)}<br />Changed by: {item.changed_by_email
+                  ? (item.changed_by_role ?? "User") + " · " + item.changed_by_email
+                  : (item.change_reason ?? "").toLowerCase().includes("guest reservation submitted")
+                    ? "Guest customer (no account)"
+                    : (item.change_reason ?? "").toLowerCase().includes("guest sandbox payment")
+                      ? "Payment system · Sandbox"
+                      : (item.change_reason ?? "").toLowerCase().includes("payment confirmed by")
+                        ? "Payment provider"
+                        : "System"}{item.change_reason ? <><br />Reason: {item.change_reason}</> : null}</div>)}
               </section>
             </div>
 
