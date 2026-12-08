@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import engine, get_db
@@ -285,11 +286,11 @@ def test_guest_token_cannot_complete_another_reservations_payment(
     other_reservation = Reservation(
         reservation_number=f"JR-{uuid.uuid4().hex[:12].upper()}",
         customer_id=reservation.customer_id,
-        vehicle_id=uuid.uuid4(),
+        vehicle_id=reservation.vehicle_id,
         pickup_location_id=reservation.pickup_location_id,
         return_location_id=reservation.return_location_id,
-        pickup_datetime=datetime(2036, 5, 10, 10, tzinfo=timezone.utc),
-        return_datetime=datetime(2036, 5, 12, 10, tzinfo=timezone.utc),
+        pickup_datetime=datetime(2037, 5, 10, 10, tzinfo=timezone.utc),
+        return_datetime=datetime(2037, 5, 12, 10, tzinfo=timezone.utc),
         rental_days=2,
         daily_rate=Decimal("300.00"),
         currency="MAD",
@@ -300,9 +301,10 @@ def test_guest_token_cannot_complete_another_reservations_payment(
         total_price=Decimal("600.00"),
         reservation_status="Pending",
     )
-    # A payment ID from another reservation is never sufficient authorization.
+    db_session.add(other_reservation)
+    db_session.flush()
     payment = Payment(
-        reservation_id=reservation.id,
+        reservation_id=other_reservation.id,
         amount=Decimal("600.00"),
         currency="MAD",
         payment_method="Card",
@@ -313,7 +315,7 @@ def test_guest_token_cannot_complete_another_reservations_payment(
     db_session.flush()
 
     response = client.post(
-        f"/api/v1/payments/guest/{uuid.uuid4()}/sandbox/complete",
+        f"/api/v1/payments/guest/{payment.id}/sandbox/complete",
         json={"token": token, "outcome": "success"},
     )
     assert response.status_code == 404
