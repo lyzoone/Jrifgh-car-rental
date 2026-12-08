@@ -14,6 +14,7 @@ from app.main import app
 from app.models import (
     Customer,
     Location,
+    Payment,
     Reservation,
     ReservationStatusHistory,
     User,
@@ -135,6 +136,17 @@ def test_admin_can_confirm_pending_reservation_and_history_is_recorded(
     client, db_session, setup_records
 ):
     reservation = make_reservation(db_session, setup_records)
+    db_session.add(
+        Payment(
+            reservation_id=reservation.id,
+            amount=reservation.total_price,
+            currency=reservation.currency,
+            payment_method="Card",
+            payment_provider="sandbox",
+            payment_status="Paid",
+        )
+    )
+    db_session.flush()
     authenticate(client, setup_records["admin"])
 
     response = client.patch(
@@ -158,6 +170,48 @@ def test_admin_can_confirm_pending_reservation_and_history_is_recorded(
     assert history.changed_by_user_id == setup_records["admin"].id
     assert history.change_reason == "Payment verified."
 
+
+
+def test_admin_cannot_confirm_reservation_without_full_paid_payment(
+    client, db_session, setup_records
+):
+    reservation = make_reservation(db_session, setup_records)
+    authenticate(client, setup_records["admin"])
+
+    response = client.patch(
+        f"/api/v1/admin/reservations/{reservation.id}/status",
+        json={"reservation_status": "Confirmed"},
+    )
+
+    assert response.status_code == 409
+    assert "full payment" in response.json()["detail"].lower()
+    assert reservation.reservation_status == "Pending"
+
+
+def test_admin_cannot_confirm_reservation_with_partial_payment(
+    client, db_session, setup_records
+):
+    reservation = make_reservation(db_session, setup_records)
+    db_session.add(
+        Payment(
+            reservation_id=reservation.id,
+            amount=Decimal("250.00"),
+            currency=reservation.currency,
+            payment_method="Card",
+            payment_provider="sandbox",
+            payment_status="Paid",
+        )
+    )
+    db_session.flush()
+    authenticate(client, setup_records["admin"])
+
+    response = client.patch(
+        f"/api/v1/admin/reservations/{reservation.id}/status",
+        json={"reservation_status": "Confirmed"},
+    )
+
+    assert response.status_code == 409
+    assert reservation.reservation_status == "Pending"
 
 def test_admin_can_complete_confirmed_reservation(
     client, db_session, setup_records
