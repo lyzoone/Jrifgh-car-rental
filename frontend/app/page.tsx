@@ -33,7 +33,7 @@ export default function Home() {
           <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
         </div>
         <div className="hero-visual">
-          <div className="hero-car-panel"><img src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1400&q=90" alt="Modern car ready for a journey" /></div>
+          <div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="Illustrative Dacia Duster on a Moroccan coastal road" /></div>
           <span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span>
         </div>
       </section>
@@ -53,7 +53,7 @@ export default function Home() {
       <section className="why section" id="why">
         <div className="section-heading"><span className="kicker">THE JRIFGH DIFFERENCE</span><h2>Why Choose Us?</h2><p>We take care of the details so you can focus on enjoying the journey.</p></div>
         <div className="why-layout">
-          <div className="why-photo"><img src="https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=1100&q=90" alt="Car prepared for a road trip" /><span className="photo-label">READY FOR THE ROAD</span></div>
+          <div className="why-photo"><img src="/vehicles/morocco-coast.jpg" alt="Moroccan Atlantic coast and coastal scenery" /><span className="photo-label">READY FOR THE ROAD</span></div>
           <div className="benefit-list">{benefits.map(([number,title,description])=><article className="benefit" key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div>
         </div>
       </section>
