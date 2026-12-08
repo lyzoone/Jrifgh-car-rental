@@ -15,6 +15,7 @@ export type Vehicle = {
   model: string;
   category: string;
   year: number | null;
+  doors: number;
   daily_rate: string | number;
   transmission: string;
   fuel_type: string;
