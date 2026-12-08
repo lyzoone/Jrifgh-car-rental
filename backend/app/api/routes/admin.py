@@ -824,6 +824,7 @@ def update_vehicle(
         "daily_rate",
         "transmission",
         "fuel_type",
+        "doors",
         "seats",
         "luggage_capacity",
         "availability_status",
