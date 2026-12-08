@@ -115,13 +115,19 @@ export default function MyAccountPage() {
     return () => { active = false; };
   }, []);
 
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    setCurrentTime(Date.now());
+  }, []);
+
   const upcomingReservations = useMemo(() => {
-    const now = Date.now();
+    if (currentTime === null) return [];
     return reservations.filter((item) =>
       (item.reservation_status === "Pending" || item.reservation_status === "Confirmed") &&
-      new Date(item.return_datetime).getTime() >= now
+      new Date(item.return_datetime).getTime() >= currentTime
     );
-  }, [reservations]);
+  }, [reservations, currentTime]);
 
   const pendingReservations = reservations.filter((item) => item.reservation_status === "Pending");
   const recentReservations = [...reservations]
