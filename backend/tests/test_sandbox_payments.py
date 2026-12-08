@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -93,6 +94,18 @@ def payment_setup(db_session):
         luggage_capacity=3,
         availability_status="Available",
     )
+    other_vehicle = Vehicle(
+        name="Other Sandbox Test Car",
+        brand="Renault",
+        model="Clio",
+        category="Economy",
+        daily_rate=Decimal("250.00"),
+        transmission="Manual",
+        fuel_type="Petrol",
+        seats=5,
+        luggage_capacity=3,
+        availability_status="Available",
+    )
     location = Location(
         name="Sandbox Test Office",
         location_type="Office",
@@ -104,15 +117,16 @@ def payment_setup(db_session):
         is_active=True,
     )
     db_session.add_all([
-        customer, user, other_customer, other_user, admin, vehicle, location
+        customer, user, other_customer, other_user, admin, vehicle,
+        other_vehicle, location
     ])
     db_session.flush()
 
-    def make_reservation(owner):
+    def make_reservation(owner, reservation_vehicle):
         reservation = Reservation(
             reservation_number=f"JR-{uuid.uuid4().hex[:12].upper()}",
             customer_id=owner.id,
-            vehicle_id=vehicle.id,
+            vehicle_id=reservation_vehicle.id,
             pickup_location_id=location.id,
             return_location_id=location.id,
             pickup_datetime=datetime(2036, 5, 10, 10, tzinfo=timezone.utc),
@@ -131,8 +145,8 @@ def payment_setup(db_session):
         db_session.flush()
         return reservation
 
-    own_reservation = make_reservation(customer)
-    other_reservation = make_reservation(other_customer)
+    own_reservation = make_reservation(customer, vehicle)
+    other_reservation = make_reservation(other_customer, other_vehicle)
     return {
         "user": user,
         "other_user": other_user,
@@ -253,28 +267,15 @@ def test_sandbox_success_marks_payment_paid_and_confirms_reservation(
     assert history.change_reason == "Sandbox payment simulated successfully."
 
 
-def test_sandbox_success_rejects_vehicle_already_confirmed_for_overlap(
-    client, payment_setup, db_session
+def test_database_rejects_overlapping_pending_reservations(
+    payment_setup, db_session
 ):
-    authenticate(client, payment_setup["user"])
-    checkout = start_checkout(client, payment_setup["reservation"])
-    payment_id = checkout.json()["payment_id"]
+    # Pending reservations block the same vehicle and rental dates too.
+    other_reservation = payment_setup["other_reservation"]
+    other_reservation.vehicle_id = payment_setup["reservation"].vehicle_id
 
-    # Simulate another customer confirming the same vehicle and time first.
-    payment_setup["other_reservation"].reservation_status = "Confirmed"
-    db_session.flush()
-
-    response = client.post(
-        f"/api/v1/payments/{payment_id}/sandbox/complete",
-        json={"outcome": "success"},
-    )
-
-    assert response.status_code == 409
-    assert "overlapping reservation" in response.json()["detail"]
-    db_session.refresh(payment_setup["reservation"])
-    assert payment_setup["reservation"].reservation_status == "Pending"
-    payment = db_session.get(Payment, payment_id)
-    assert payment.payment_status == "Pending"
+    with pytest.raises(IntegrityError):
+        db_session.flush()
 
 
 def test_sandbox_failure_does_not_confirm_reservation(
