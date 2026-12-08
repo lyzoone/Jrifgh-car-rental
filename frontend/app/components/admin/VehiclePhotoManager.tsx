@@ -185,7 +185,15 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
                   {photo.alt_text || "Vehicle photo"}
                   {photo.is_primary ? " · PRIMARY" : ""}
                 </p>
-                <p style={{ margin: "0 0 9px", color: "#879197", fontSize: "9px" }}>Display order: {photo.display_order}</p>
+                <p style={{ margin: "0 0 7px", color: "#879197", fontSize: "9px" }}>Display order: {photo.display_order}</p>
+                <a
+                  href={photo.image_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ display: "block", marginBottom: "9px", color: "#087c8b", fontSize: "10px", overflowWrap: "anywhere" }}
+                >
+                  {photo.image_url}
+                </a>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
                   {!photo.is_primary && <button type="button" onClick={() => void setPrimary(photo.id)} style={actionStyle}>MAKE PRIMARY</button>}
                   <button type="button" onClick={() => void deletePhoto(photo.id)} style={{ ...actionStyle, color: "#a52b2b" }}>DELETE</button>
