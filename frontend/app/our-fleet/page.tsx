@@ -65,6 +65,15 @@ async function FleetVehicles() {
                 src={primaryPhoto?.image_url ?? fallbackPhoto}
                 alt={primaryPhoto?.alt_text || vehicle.name}
                 style={{ width: "100%", objectFit: "cover" }}
+                onError={(event) => {
+                  const image = event.currentTarget;
+                  if (fallbackPhoto && image.dataset.fallbackApplied !== "true") {
+                    image.dataset.fallbackApplied = "true";
+                    image.src = fallbackPhoto;
+                  } else {
+                    image.style.display = "none";
+                  }
+                }}
               />
             ) : (
               <div
