@@ -19,6 +19,7 @@ class VehicleCreate(BaseModel):
     model: str = Field(min_length=1, max_length=50)
     category: str = Field(min_length=1, max_length=50)
     year: int | None = Field(default=None, gt=0)
+    doors: int = Field(default=4, gt=0)
     daily_rate: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     transmission: str = Field(min_length=1, max_length=20)
     fuel_type: str = Field(min_length=1, max_length=20)
@@ -36,6 +37,7 @@ class VehicleUpdate(BaseModel):
     model: str | None = Field(default=None, min_length=1, max_length=50)
     category: str | None = Field(default=None, min_length=1, max_length=50)
     year: int | None = Field(default=None, gt=0)
+    doors: int | None = Field(default=None, gt=0)
     daily_rate: Decimal | None = Field(
         default=None, ge=0, max_digits=10, decimal_places=2
     )
@@ -56,6 +58,7 @@ class VehicleRead(BaseModel):
     model: str
     category: str
     year: int | None
+    doors: int
     daily_rate: Decimal
     transmission: str
     fuel_type: str
