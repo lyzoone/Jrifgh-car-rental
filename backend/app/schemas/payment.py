@@ -61,6 +61,19 @@ class SandboxPaymentComplete(BaseModel):
     outcome: Literal["success", "failure"]
 
 
+class GuestPaymentCheckoutCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=32, max_length=200)
+
+
+class GuestSandboxPaymentComplete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=32, max_length=200)
+    outcome: Literal["success", "failure"]
+
+
 class PaymentCheckoutRead(BaseModel):
     """Provider-neutral response returned when a checkout is prepared."""
 
