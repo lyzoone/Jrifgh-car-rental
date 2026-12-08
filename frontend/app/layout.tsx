@@ -17,7 +17,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
-        <Suspense fallback={<div style={{ minHeight: 72 }} />}>\n          <Header />\n        </Suspense>
+        <Suspense fallback={<div style={{ minHeight: 72 }} />}>
+          <Header />
+        </Suspense>
         {children}
         <Footer />
       </body>
