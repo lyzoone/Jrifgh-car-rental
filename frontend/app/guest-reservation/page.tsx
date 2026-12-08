@@ -18,6 +18,14 @@ type GuestReservation = {
   currency: string;
 };
 
+type PaymentCheckout = {
+  payment_id: string;
+  amount: string | number;
+  currency: string;
+  mode: "sandbox" | "live";
+  checkout_url: string | null;
+};
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -37,6 +45,10 @@ export default function GuestReservationPage() {
   const [reservation, setReservation] = useState<GuestReservation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [paymentCheckout, setPaymentCheckout] = useState<PaymentCheckout | null>(null);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentMessage, setPaymentMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +105,73 @@ export default function GuestReservationPage() {
     return () => { cancelled = true; };
   }, []);
 
+  async function startGuestCheckout() {
+    const token = tokenRef.current;
+    if (!token || !reservation || paymentLoading) return;
+    setPaymentLoading(true);
+    setPaymentError("");
+    setPaymentMessage("");
+    try {
+      const response = await fetch("/api/v1/payments/guest/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ token }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "Checkout could not be started.");
+      }
+      const checkout = result as PaymentCheckout;
+      if (checkout.mode === "live" && checkout.checkout_url) {
+        window.location.assign(checkout.checkout_url);
+        return;
+      }
+      if (checkout.mode !== "sandbox") {
+        throw new Error("A secure payment session was not returned. No payment was made.");
+      }
+      setPaymentCheckout(checkout);
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "Checkout could not be started.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  }
+
+  async function completeGuestSandboxPayment(outcome: "success" | "failure") {
+    const token = tokenRef.current;
+    if (!token || !paymentCheckout || paymentLoading) return;
+    setPaymentLoading(true);
+    setPaymentError("");
+    setPaymentMessage("");
+    try {
+      const response = await fetch(
+        `/api/v1/payments/guest/${paymentCheckout.payment_id}/sandbox/complete`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ token, outcome }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "The payment result could not be recorded.");
+      }
+      if (outcome === "success" && result.payment_status === "Paid") {
+        setReservation(current => current ? { ...current, reservation_status: "Confirmed" } : current);
+        setPaymentMessage("Payment successful. Your reservation is confirmed.");
+      } else {
+        setPaymentMessage("Payment was marked as failed. Your reservation remains Pending. You can try again.");
+      }
+      setPaymentCheckout(null);
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "The payment result could not be recorded.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  }
+
   return (
     <main>
       <section style={{ background: "#edf6f7", padding: "54px 20px 42px", textAlign: "center" }}>
@@ -132,8 +211,49 @@ export default function GuestReservationPage() {
                 <DetailRow label="Recorded total" value={formatPrice(reservation.total_price, reservation.currency)} />
               </div>
 
-              <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "16px", marginTop: "22px", color: "#526970", fontSize: "13px", lineHeight: 1.7 }}>
-                Your reservation is currently <strong>{reservation.reservation_status}</strong>. Payment and final confirmation are not complete. Online payment will be available here after JRIFGH completes its payment integration.
+              <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "18px", marginTop: "22px", color: "#526970", fontSize: "13px", lineHeight: 1.7 }}>
+                {reservation.reservation_status === "Confirmed" ? (
+                  <strong style={{ color: "#17633b" }}>Payment successful. Your reservation is confirmed.</strong>
+                ) : (
+                  <>
+                    <strong style={{ display: "block", color: "#174c58", marginBottom: "6px" }}>Complete your payment</strong>
+                    Your reservation is Pending until payment succeeds. Continue below to open secure checkout.
+                    {!paymentCheckout ? (
+                      <button
+                        type="button"
+                        onClick={startGuestCheckout}
+                        disabled={paymentLoading}
+                        style={{ width: "100%", marginTop: "14px", padding: "13px", border: 0, borderRadius: "8px", background: paymentLoading ? "#a9c2c7" : "#08717d", color: "#fff", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
+                      >
+                        {paymentLoading ? "Preparing checkout..." : "Pay Now"}
+                      </button>
+                    ) : (
+                      <>
+                        <p style={{ margin: "12px 0", color: "#174c58" }}>
+                          Sandbox checkout: {formatPrice(paymentCheckout.amount, paymentCheckout.currency)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => completeGuestSandboxPayment("success")}
+                          disabled={paymentLoading}
+                          style={{ width: "100%", padding: "12px", border: 0, borderRadius: "8px", background: "#08717d", color: "#fff", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
+                        >
+                          Simulate Successful Payment
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => completeGuestSandboxPayment("failure")}
+                          disabled={paymentLoading}
+                          style={{ width: "100%", marginTop: "9px", padding: "12px", border: "1px solid #d7e1e4", borderRadius: "8px", background: "#fff", color: "#526970", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
+                        >
+                          Simulate Failed Payment
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+                {paymentError && <p role="alert" style={{ color: "#963b32", margin: "12px 0 0" }}>{paymentError}</p>}
+                {paymentMessage && <p role="status" style={{ color: "#315b43", margin: "12px 0 0" }}>{paymentMessage}</p>}
               </div>
             </>
           ) : null}
