@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
-from app.models import Customer, Payment, Reservation, User
+from app.models import Customer, Payment, Refund, Reservation, User
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.payment import PaymentRead
+from app.schemas.refund import RefundRead
 
 
 router = APIRouter(
@@ -60,6 +61,34 @@ def get_my_payment_history(
         .join(Reservation, Payment.reservation_id == Reservation.id)
         .where(Reservation.customer_id == customer.id)
         .order_by(Payment.created_at.desc(), Payment.id.desc())
+    )
+    return db.scalars(statement).all()
+
+
+@router.get(
+    "/me/refunds",
+    response_model=list[RefundRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_my_refund_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Customer")),
+):
+    """Return refunds linked only to payments for the authenticated customer's reservations."""
+
+    customer = current_user.customer
+    if customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer profile not found.",
+        )
+
+    statement = (
+        select(Refund)
+        .join(Payment, Refund.payment_id == Payment.id)
+        .join(Reservation, Payment.reservation_id == Reservation.id)
+        .where(Reservation.customer_id == customer.id)
+        .order_by(Refund.created_at.desc(), Refund.id.desc())
     )
     return db.scalars(statement).all()
 
