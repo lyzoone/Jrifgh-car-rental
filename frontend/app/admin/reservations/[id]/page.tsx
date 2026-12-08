@@ -15,7 +15,7 @@ type Reservation = {
 type Customer = { first_name: string; last_name: string; email: string; phone: string; address: string | null; city: string | null; country: string | null };
 type Vehicle = { name: string; brand: string; model: string; category: string; year: number | null; transmission: string; fuel_type: string; seats: number; daily_rate: string | number };
 type Location = { name: string; address: string; city: string; country: string; meeting_instructions: string | null };
-type History = { old_status: string | null; new_status: string; change_reason: string | null; created_at: string };
+type History = { old_status: string | null; new_status: string; changed_by_email: string | null; changed_by_role: string | null; change_reason: string | null; created_at: string };
 type Payment = { id: string; reservation_id: string; amount: string | number; currency: string; payment_status: string; payment_provider: string; paid_at: string | null; created_at: string };
 
 const money = (value: string | number, currency: string) =>
@@ -157,7 +157,7 @@ function AdminReservationDetailsContent() {
 
               <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
                 <h2 style={{ margin: "0 0 15px", color: "#23323a", fontSize: "16px" }}>Status History</h2>
-                {history.length === 0 ? <p style={valueStyle}>No status history available.</p> : history.map((item, index) => <div key={`${item.created_at}-${index}`} style={{ padding: "10px 0", borderBottom: "1px solid #edf1f2", fontSize: "11px", color: "#526970" }}><strong style={{ color: "#263740" }}>{item.old_status ?? "Created"} → {item.new_status}</strong><br />{dateTime(item.created_at)}{item.change_reason ? <><br />Reason: {item.change_reason}</> : null}</div>)}
+                {history.length === 0 ? <p style={valueStyle}>No status changes have been recorded yet.</p> : history.map((item, index) => <div key={`${item.created_at}-${index}`} style={{ padding: "10px 0", borderBottom: "1px solid #edf1f2", fontSize: "11px", color: "#526970" }}><strong style={{ color: "#263740" }}>{item.old_status ?? "Created"} → {item.new_status}</strong><br />{dateTime(item.created_at)}<br />Changed by: {item.changed_by_email ? (item.changed_by_role ?? "User") + " · " + item.changed_by_email : "System / user account unavailable"}{item.change_reason ? <><br />Reason: {item.change_reason}</> : null}</div>)}
               </section>
             </div>
 
