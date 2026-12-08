@@ -394,6 +394,19 @@ def update_reservation_status(
             detail=f"Cannot change a reservation from {current_status} to {target_status}.",
         )
 
+    if target_status == "Confirmed":
+        paid_total = db.scalar(
+            select(func.coalesce(func.sum(Payment.amount), 0)).where(
+                Payment.reservation_id == reservation.id,
+                Payment.payment_status == "Paid",
+            )
+        ) or 0
+        if paid_total < reservation.total_price:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A reservation can only be confirmed after its full payment has been verified.",
+            )
+
     reservation.reservation_status = target_status
     db.add(
         ReservationStatusHistory(
