@@ -166,7 +166,19 @@ export default function CheckoutPage() {
         const detail = typeof result.detail === "string" ? result.detail : "Your reservation could not be submitted. Please review your details and try again.";
         throw new Error(detail);
       }
-      setReservationResult(result as GuestReservationResult);
+      if (isSignedIn) {
+        if (typeof result.id !== "string") {
+          throw new Error("Your reservation was saved, but its secure payment page could not be opened. Please use My Reservations.");
+        }
+        window.location.assign(`/my-reservations/${result.id}`);
+        return;
+      }
+
+      if (typeof result.access_token !== "string") {
+        throw new Error("Your reservation was saved, but its private payment link could not be created. Please contact JRIFGH.");
+      }
+      window.location.assign(`/guest-reservation#token=${encodeURIComponent(result.access_token)}`);
+      return;
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Your reservation could not be submitted.");
     } finally {
@@ -220,11 +232,11 @@ export default function CheckoutPage() {
               <div style={panelStyle}>
                 <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 8px" }}>3. Payment</h2>
                 <p style={{ color: "#718087", fontSize: "13px", lineHeight: 1.7, margin: "0 0 16px" }}>
-                  You can submit your reservation request without creating an account. Online card payment will be added separately after the reservation flow is tested.
+                  Submit your reservation and continue directly to its secure payment page. You can book as a guest or while signed in.
                 </p>
                 <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "15px" }}>
-                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Payzone online payments — coming soon</strong>
-                  <span style={{ color: "#718087", fontSize: "12px" }}>Payzone merchant setup and sandbox integration are in progress. No card details or payment are collected yet.</span>
+                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Secure payment step follows reservation</strong>
+                  <span style={{ color: "#718087", fontSize: "12px" }}>Your reservation is saved as Pending. You will be taken straight to the payment page to complete checkout.</span>
                 </div>
               </div>
             </div>
@@ -279,7 +291,7 @@ export default function CheckoutPage() {
                   </button>
                 </>
               )}
-              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>Submitting saves a pending reservation. Payment is not taken at this stage.</p>
+              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>Your reservation is saved first, then you continue directly to its secure payment page.</p>
             </aside>
           </div>
         )}
