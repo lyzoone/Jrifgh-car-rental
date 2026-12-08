@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type GuestReservation = {
   reservation_number: string;
@@ -33,6 +33,7 @@ function formatPrice(value: string | number, currency: string) {
 }
 
 export default function GuestReservationPage() {
+  const tokenRef = useRef<string | null>(null);
   const [reservation, setReservation] = useState<GuestReservation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -41,12 +42,21 @@ export default function GuestReservationPage() {
     let cancelled = false;
 
     async function loadReservation() {
-      const fragment = window.location.hash.slice(1);
-      const params = new URLSearchParams(fragment);
-      const token = params.get("token");
+      // Keep the token in a ref before removing it from the URL. React Strict
+      // Mode replays effects in development; the ref lets the second setup
+      // reuse the token instead of incorrectly reporting a missing link.
+      let token = tokenRef.current;
+      if (!token) {
+        const fragment = window.location.hash.slice(1);
+        const params = new URLSearchParams(fragment);
+        token = params.get("token");
 
-      // Remove the bearer token from the visible address bar immediately.
-      window.history.replaceState(null, "", window.location.pathname);
+        if (token) {
+          tokenRef.current = token;
+          // Remove the bearer token from the visible address bar immediately.
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+      }
 
       if (!token) {
         setError("This private reservation link is missing or incomplete. Please open the link from your JRIFGH email.");
