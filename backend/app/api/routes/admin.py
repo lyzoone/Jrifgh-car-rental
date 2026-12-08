@@ -845,6 +845,7 @@ def update_vehicle(
         "model": vehicle.model,
         "category": vehicle.category,
         "year": vehicle.year,
+        "doors": vehicle.doors,
         "daily_rate": vehicle.daily_rate,
         "transmission": vehicle.transmission,
         "fuel_type": vehicle.fuel_type,
