@@ -233,6 +233,22 @@ function ReservationDetailsContent() {
                 </div>
               </div>
 
+              {reservation.reservation_status === "Confirmed" && (
+                <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "10px", padding: "22px", marginBottom: "16px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "50%", background: "#d8eee0", color: "#17633b", fontSize: "23px", fontWeight: 800 }}>✓</span>
+                    <div>
+                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>Your reservation is confirmed!</strong>
+                      <span style={{ color: "#315b43", fontSize: "13px" }}>Your booking is confirmed. Keep this reference for your records.</span>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "18px" }}>
+                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>Print / Save Confirmation</button>
+                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>Return to Homepage</a>
+                  </div>
+                </div>
+              )}
+
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
                 <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Reservation Status History</h3>
                 {statusHistory.length > 0 ? (
