@@ -24,6 +24,14 @@ type Reservation = {
   created_at: string;
 };
 
+type ReservationStatusHistory = {
+  id: string;
+  old_status: string | null;
+  new_status: string;
+  change_reason: string | null;
+  created_at: string;
+};
+
 type Vehicle = {
   id: string;
   name: string;
@@ -62,6 +70,7 @@ function ReservationDetailsContent() {
   const params = useParams<{ id: string }>();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+  const [statusHistory, setStatusHistory] = useState<ReservationStatusHistory[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,22 +92,25 @@ function ReservationDetailsContent() {
           throw new Error(typeof data.detail === "string" ? data.detail : "Reservation details could not be loaded.");
         }
 
-        const [vehicleResponse, locationsResponse] = await Promise.all([
+        const [vehicleResponse, locationsResponse, historyResponse] = await Promise.all([
           fetch(`/api/v1/vehicles/${data.vehicle_id}`, { cache: "no-store" }),
           fetch("/api/v1/locations", { cache: "no-store" }),
+          fetch(`/api/v1/reservations/${params.id}/status-history`, { credentials: "same-origin", cache: "no-store" }),
         ]);
-        if (!vehicleResponse.ok || !locationsResponse.ok) {
-          throw new Error("The reservation was found, but its vehicle or location details could not be loaded.");
+        if (!vehicleResponse.ok || !locationsResponse.ok || !historyResponse.ok) {
+          throw new Error("The reservation was found, but some reservation details could not be loaded. Please try again.");
         }
-        const [vehicleData, locationData] = await Promise.all([
+        const [vehicleData, locationData, historyData] = await Promise.all([
           vehicleResponse.json(),
           locationsResponse.json(),
+          historyResponse.json(),
         ]);
 
         if (!cancelled) {
           setReservation(data as Reservation);
           setVehicle(vehicleData as Vehicle);
           setLocations(locationData as Location[]);
+          setStatusHistory(historyData as ReservationStatusHistory[]);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Reservation details could not be loaded.");
@@ -138,6 +150,25 @@ function ReservationDetailsContent() {
                   </div>
                   <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "7px 13px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
                 </div>
+              </div>
+
+              <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Reservation Status History</h3>
+                {statusHistory.length > 0 ? (
+                  <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "14px" }}>
+                    {statusHistory.map((entry) => (
+                      <li key={entry.id} style={{ borderLeft: "3px solid #087c8b", padding: "2px 0 2px 14px" }}>
+                        <strong style={{ display: "block", color: "#263b43", fontSize: "13px" }}>
+                          {entry.old_status ? `${entry.old_status} → ${entry.new_status}` : entry.new_status}
+                        </strong>
+                        <span style={{ display: "block", color: "#718087", fontSize: "12px", marginTop: "4px" }}>{date(entry.created_at)}</span>
+                        {entry.change_reason && <p style={{ margin: "5px 0 0", color: "#66737b", fontSize: "12px", lineHeight: 1.6 }}>{entry.change_reason}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>No status changes have been recorded yet.</p>
+                )}
               </div>
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
