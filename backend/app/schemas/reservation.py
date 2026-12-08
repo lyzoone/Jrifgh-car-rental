@@ -130,6 +130,8 @@ class ReservationStatusHistoryRead(BaseModel):
     old_status: ReservationStatus | None
     new_status: ReservationStatus
     changed_by_user_id: UUID | None
+    changed_by_email: str | None = None
+    changed_by_role: str | None = None
     change_reason: str | None
     created_at: datetime
 
