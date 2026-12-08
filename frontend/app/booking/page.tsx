@@ -207,7 +207,7 @@ export default function BookingPage() {
                 <select required value={booking.vehicleId} onChange={(e) => chooseVehicle(e.target.value)} style={fieldStyle}>
                   <option value="">Select a vehicle</option>
                   {vehicles.map((vehicle) => (
-                    <option key={vehicle.id} value={vehicle.id}>{vehicle.name} — {vehicle.daily_rate} MAD / day</option>
+                    <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
                   ))}
                 </select>
               </Field>
