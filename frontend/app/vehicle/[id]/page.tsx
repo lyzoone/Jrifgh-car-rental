@@ -126,8 +126,27 @@ async function VehicleDetailsPageContent({
               {vehicle.daily_rate} MAD / day
             </p>
 
-            <a className="white-btn" href="/booking" style={{ marginTop: "18px", display: "inline-flex" }}>
-              Book this vehicle <span>→</span>
+            <a
+              href={`/booking?vehicle_id=${vehicle.id}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "12px",
+                marginTop: "20px",
+                padding: "15px 26px",
+                borderRadius: "10px",
+                background: "#08717d",
+                color: "#ffffff",
+                fontSize: "15px",
+                fontWeight: 700,
+                letterSpacing: "0.2px",
+                textDecoration: "none",
+                boxShadow: "0 8px 20px rgba(8, 113, 125, 0.2)",
+                transition: "background 160ms ease, transform 160ms ease",
+              }}
+            >
+              Book This Car <span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
