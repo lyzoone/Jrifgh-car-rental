@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import VehicleImage from "../../components/VehicleImage";
 import { getVehicle, getVehicleFallbackImages } from "../../../lib/vehicles";
 
 export default function VehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
@@ -67,19 +68,11 @@ async function VehicleDetailsPageContent({
         >
           <div>
             {mainImageUrl ? (
-              <img
+              <VehicleImage
                 src={mainImageUrl}
+                fallbackSrc={fallbackImage}
                 alt={primaryPhoto?.alt_text || vehicle.name}
                 style={{ width: "100%", minHeight: "300px", objectFit: "cover", borderRadius: "16px" }}
-                onError={(event) => {
-                  const image = event.currentTarget;
-                  if (fallbackImage && image.dataset.fallbackApplied !== "true") {
-                    image.dataset.fallbackApplied = "true";
-                    image.src = fallbackImage;
-                  } else {
-                    image.style.display = "none";
-                  }
-                }}
               />
             ) : (
               <div
