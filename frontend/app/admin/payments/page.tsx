@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Payment = {
   id: string;
@@ -10,7 +11,7 @@ type Payment = {
   payment_method: string;
   payment_provider: string;
   transaction_reference: string | null;
-  payment_status: "Pending" | "Paid" | "Failed" | "Refunded" | string;
+  payment_status: string;
   paid_at: string | null;
   created_at: string;
 };
@@ -29,7 +30,7 @@ type Customer = {
 const paymentStatuses = ["Pending", "Paid", "Failed", "Refunded"];
 const money = (value: string | number, currency: string) =>
   `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))} ${currency}`;
-const dateTime = (value: string) => new Date(value).toLocaleString();
+const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -158,13 +159,8 @@ export default function AdminPaymentsPage() {
             {["All Payments", ...paymentStatuses].map((status) => {
               const active = filter === status;
               return (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setFilter(status)}
-                  aria-pressed={active}
-                  style={{ border: active ? "1px solid #087c8b" : "1px solid #e3e9eb", background: active ? "#eaf5f6" : "#fff", color: active ? "#087c8b" : "#66737b", borderRadius: "3px", padding: "8px 11px", fontSize: "9px", fontWeight: 700, cursor: "pointer" }}
-                >
+                <button key={status} type="button" onClick={() => setFilter(status)} aria-pressed={active}
+                  style={{ border: active ? "1px solid #087c8b" : "1px solid #e3e9eb", background: active ? "#eaf5f6" : "#fff", color: active ? "#087c8b" : "#66737b", borderRadius: "3px", padding: "8px 11px", fontSize: "9px", fontWeight: 700, cursor: "pointer" }}>
                   {status}
                 </button>
               );
@@ -174,19 +170,19 @@ export default function AdminPaymentsPage() {
           {error && <p role="alert" style={{ padding: "14px", background: "#fff1f0", color: "#a52b22", borderRadius: "4px", fontSize: "11px" }}>{error}</p>}
 
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", minWidth: "900px", borderCollapse: "collapse", textAlign: "left" }}>
+            <table style={{ width: "100%", minWidth: "980px", borderCollapse: "collapse", textAlign: "left" }}>
               <thead>
                 <tr style={{ background: "#f5f8f8" }}>
-                  {["PAYMENT ID", "RESERVATION", "CUSTOMER", "DATE", "AMOUNT", "METHOD / PROVIDER", "STATUS"].map((heading) => (
+                  {["PAYMENT ID", "RESERVATION", "CUSTOMER", "DATE", "AMOUNT", "METHOD / PROVIDER", "STATUS", "DETAILS"].map((heading) => (
                     <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={7} style={{ padding: "42px 15px", textAlign: "center", color: "#66737b", fontSize: "11px" }}>Loading payment transactions…</td></tr>
+                  <tr><td colSpan={8} style={{ padding: "42px 15px", textAlign: "center", color: "#66737b", fontSize: "11px" }}>Loading payment transactions…</td></tr>
                 ) : !error && filtered.length === 0 ? (
-                  <tr><td colSpan={7} style={{ padding: "42px 15px", textAlign: "center", color: "#66737b", fontSize: "11px" }}>{payments.length === 0 ? "No payment records found." : "No payments match this search or status filter."}</td></tr>
+                  <tr><td colSpan={8} style={{ padding: "42px 15px", textAlign: "center", color: "#66737b", fontSize: "11px" }}>{payments.length === 0 ? "No payment records found." : "No payments match this search or status filter."}</td></tr>
                 ) : !error ? filtered.map((payment) => {
                   const reservation = reservationById.get(payment.reservation_id);
                   const customer = reservation ? customerById.get(reservation.customer_id) : undefined;
@@ -201,6 +197,9 @@ export default function AdminPaymentsPage() {
                       <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#17323b", fontSize: "10px", fontWeight: 800, whiteSpace: "nowrap" }}>{money(payment.amount, payment.currency)}</td>
                       <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#43535b", fontSize: "9px" }}>{payment.payment_method}<div style={{ marginTop: "3px", color: "#879197" }}>{payment.payment_provider}</div></td>
                       <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", fontSize: "9px", fontWeight: 800, color: statusColor }}>{payment.payment_status}</td>
+                      <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", whiteSpace: "nowrap" }}>
+                        <Link href={`/admin/payments/${payment.id}`} style={{ color: "#087c8b", fontSize: "9px", fontWeight: 800, textDecoration: "none" }}>VIEW DETAILS →</Link>
+                      </td>
                     </tr>
                   );
                 }) : null}
