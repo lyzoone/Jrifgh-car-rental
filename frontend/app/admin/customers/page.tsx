@@ -127,19 +127,19 @@ export default function AdminCustomersPage() {
             <table style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", textAlign: "left" }}>
               <thead>
                 <tr style={{ background: "#f5f8f8" }}>
-                  {["CUSTOMER", "EMAIL", "PHONE", "LOCATION", "ACCOUNT TYPE", "DATE ADDED"].map((heading) => (
+                  {["CUSTOMER", "EMAIL", "PHONE", "LOCATION", "ACCOUNT TYPE", "DATE ADDED", "DETAILS"].map((heading) => (
                     <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={6} style={{ padding: "42px 15px", textAlign: "center", color: "#718087", fontSize: "12px" }}>Loading customer records...</td></tr>
+                  <tr><td colSpan={7} style={{ padding: "42px 15px", textAlign: "center", color: "#718087", fontSize: "12px" }}>Loading customer records...</td></tr>
                 ) : error ? (
-                  <tr><td colSpan={6} style={{ padding: "30px 15px", textAlign: "center", color: "#963b32", fontSize: "12px" }}>Customer records could not be loaded. Check the message above.</td></tr>
+                  <tr><td colSpan={7} style={{ padding: "30px 15px", textAlign: "center", color: "#963b32", fontSize: "12px" }}>Customer records could not be loaded. Check the message above.</td></tr>
                 ) : filteredCustomers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ padding: "42px 15px", textAlign: "center", borderBottom: "1px solid #e3e9eb" }}>
+                    <td colSpan={7} style={{ padding: "42px 15px", textAlign: "center", borderBottom: "1px solid #e3e9eb" }}>
                       <p style={{ margin: "0 0 7px", color: "#43535b", fontSize: "12px", fontWeight: 700 }}>{customers.length === 0 ? "No customer records found" : "No customers match your search"}</p>
                       <p style={{ margin: 0, color: "#879197", fontSize: "10px", lineHeight: 1.7 }}>{customers.length === 0 ? "Customer profiles will appear here when someone registers or makes a guest reservation." : "Try another name, email address, phone number, or location."}</p>
                     </td>
@@ -152,6 +152,7 @@ export default function AdminCustomersPage() {
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#526970", fontSize: "11px" }}>{[customer.city, customer.country].filter(Boolean).join(", ") || "—"}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", fontSize: "10px", fontWeight: 700, color: customer.is_registered ? "#087c8b" : "#78633b" }}>{customer.is_registered ? "Registered account" : "Guest profile"}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#526970", fontSize: "11px" }}>{dateLabel(customer.is_registered && customer.account_created_at ? customer.account_created_at : customer.created_at)}</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", fontSize: "10px" }}><a href={`/admin/customers/${customer.id}`} style={{ color: "#087c8b", fontWeight: 800, textDecoration: "none" }}>View Details →</a></td>
                   </tr>
                 ))}
               </tbody>
