@@ -208,23 +208,6 @@ export default function AdminPaymentsPage() {
           </div>
         </section>
 
-        <section style={{ marginTop: "18px", background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "21px" }}>
-          <h2 style={{ margin: "0 0 12px", color: "#23323a", fontSize: "15px" }}>Payment statuses</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
-            {[
-              ["Pending", "Payment has not yet been completed or confirmed."],
-              ["Paid", "The payment provider confirms the payment succeeded."],
-              ["Failed", "The payment attempt was unsuccessful."],
-              ["Refunded", "A refund has been processed for the payment."],
-            ].map(([status, description]) => (
-              <div key={status} style={{ border: "1px solid #e8edef", borderRadius: "4px", padding: "13px" }}>
-                <p style={{ margin: "0 0 5px", color: "#263740", fontSize: "11px", fontWeight: 800 }}>{status}</p>
-                <p style={{ margin: 0, color: "#78858b", fontSize: "10px", lineHeight: 1.6 }}>{description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <p style={{ margin: "20px 0 0", padding: "14px 16px", background: "#fff8e9", border: "1px solid #f0e3c4", borderRadius: "4px", color: "#78633b", fontSize: "10px", lineHeight: 1.7 }}>
           Payment records are read directly from the backend. Refund processing is not enabled here yet; card numbers and security codes must never be stored in this application.
         </p>
