@@ -65,6 +65,15 @@ type Location = {
   country: string;
 };
 
+type CustomerReview = {
+  id: string;
+  reservation_id: string;
+  rating: number;
+  comment: string;
+  review_status: "Pending" | "Approved" | "Rejected";
+  created_at: string;
+};
+
 function date(value: string) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -91,6 +100,11 @@ function ReservationDetailsContent() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [paymentError, setPaymentError] = useState("");
+  const [existingReview, setExistingReview] = useState<CustomerReview | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -128,6 +142,18 @@ function ReservationDetailsContent() {
           setVehicle(vehicleData as Vehicle);
           setLocations(locationData as Location[]);
           setStatusHistory(historyData as ReservationStatusHistory[]);
+          void fetch("/api/v1/reviews/mine", {
+            credentials: "same-origin",
+            cache: "no-store",
+          }).then(async (res) => {
+            if (!res.ok) return;
+            const reviews = await res.json() as CustomerReview[];
+            if (!cancelled && Array.isArray(reviews)) {
+              setExistingReview(
+                reviews.find((review) => review.reservation_id === data.id) ?? null
+              );
+            }
+          }).catch(() => undefined);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Reservation details could not be loaded.");
@@ -204,6 +230,48 @@ function ReservationDetailsContent() {
     }
   }
 
+  async function submitReview() {
+    if (!reservation || reviewSubmitting) return;
+
+    setReviewSubmitting(true);
+    setReviewError("");
+
+    try {
+      const response = await fetch(
+        `/api/v1/reviews/reservations/${reservation.id}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            rating: reviewRating,
+            comment: reviewComment,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : "Your review could not be submitted."
+        );
+      }
+
+      setExistingReview(result as CustomerReview);
+      setReviewComment("");
+    } catch (err) {
+      setReviewError(
+        err instanceof Error ? err.message : "Your review could not be submitted."
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
+  }
+
   const pickup = locations.find((location) => location.id === reservation?.pickup_location_id);
   const returned = locations.find((location) => location.id === reservation?.return_location_id);
 
@@ -267,6 +335,85 @@ function ReservationDetailsContent() {
                   <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>No status changes have been recorded yet.</p>
                 )}
               </div>
+
+              {reservation.reservation_status === "Completed" && (
+                <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
+                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "17px" }}>Share Your Experience</h3>
+                  <p style={{ margin: "0 0 16px", color: "#66737b", fontSize: "13px" }}>
+                    How was your rental experience?
+                  </p>
+
+                  {existingReview ? (
+                    <div role="status" style={{ background: "#edf6f7", borderRadius: "7px", padding: "14px", color: "#17515c", fontSize: "13px" }}>
+                      <strong>
+                        Your review: {"★".repeat(existingReview.rating)}
+                        {"☆".repeat(5 - existingReview.rating)}
+                      </strong>
+                      <p style={{ margin: "7px 0", color: "#425b62" }}>
+                        {existingReview.comment}
+                      </p>
+                      <span>
+                        Review status: <strong>{existingReview.review_status}</strong>
+                      </span>
+                      {existingReview.review_status === "Pending" && (
+                        <p>Your review will appear on our homepage after admin approval.</p>
+                      )}
+                      {existingReview.review_status === "Rejected" && (
+                        <p>This review was not approved for publication.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void submitReview();
+                      }}
+                      style={{ display: "grid", gap: "12px" }}
+                    >
+                      <label style={{ color: "#263b43", fontSize: "13px", fontWeight: 700 }}>
+                        Your rating
+                        <select
+                          value={reviewRating}
+                          onChange={(event) => setReviewRating(Number(event.target.value))}
+                          style={{ display: "block", marginTop: "7px", padding: "11px", border: "1px solid #cbd7da", borderRadius: "6px" }}
+                        >
+                          <option value={5}>5 – Excellent</option>
+                          <option value={4}>4 – Very good</option>
+                          <option value={3}>3 – Good</option>
+                          <option value={2}>2 – Fair</option>
+                          <option value={1}>1 – Poor</option>
+                        </select>
+                      </label>
+
+                      <label style={{ color: "#263b43", fontSize: "13px", fontWeight: 700 }}>
+                        Your review
+                        <textarea
+                          value={reviewComment}
+                          onChange={(event) => setReviewComment(event.target.value)}
+                          minLength={10}
+                          maxLength={2000}
+                          required
+                          rows={4}
+                          placeholder="Tell us about your rental experience..."
+                          style={{ display: "block", marginTop: "7px", width: "100%", boxSizing: "border-box", padding: "12px", border: "1px solid #cbd7da", borderRadius: "6px", resize: "vertical", font: "inherit" }}
+                        />
+                      </label>
+
+                      {reviewError && (
+                        <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{reviewError}</p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={reviewSubmitting || reviewComment.trim().length < 10}
+                        style={{ justifySelf: "start", border: 0, borderRadius: "6px", background: "#08717d", color: "#fff", padding: "12px 18px", fontWeight: 700, cursor: "pointer" }}
+                      >
+                        {reviewSubmitting ? "Submitting..." : "Submit Review"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
                 <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Vehicle</h3>

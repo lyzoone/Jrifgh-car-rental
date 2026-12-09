@@ -1,3 +1,5 @@
+
+
 "use client";
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -249,7 +251,7 @@ function AdminVehicleDetailsContent() {
                       ["Description", displayValue(vehicle.description)],
                     ].map(([label, value]) => (
                       <div key={label}>
-                        <p style={{ margin: "0 0 6px", color: "#879197", fontSize: "9px", fontWeight: 800, letterSpacing: ".5px" }}>{label.toUpperCase()}</p>
+                        <p style={{ margin: "0 0 6px", color: "#879197", fontSize: "9px", fontWeight: 800, letterSpacing: ".5px" }}>{String(label).toUpperCase()}</p>
                         <p style={{ margin: 0, color: "#34454d", fontSize: "12px", lineHeight: 1.7, overflowWrap: "anywhere" }}>{value}</p>
                       </div>
                     ))}

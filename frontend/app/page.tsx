@@ -1,13 +1,6 @@
-"use client";
-
-const cars = [
-  { name: "Dacia Logan", category: "Comfort", seats: "5 seats", price: "€25", image: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=900&q=85" },
-  { name: "Dacia Duster", category: "SUV", seats: "5 seats", price: "€40", image: "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=900&q=85" },
-  { name: "Peugeot 208", category: "Economy", seats: "5 seats", price: "€30", image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=900&q=85" },
-  { name: "Renault Clio 5", category: "Economy", seats: "5 seats", price: "€28", image: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=900&q=85" },
-  { name: "Hyundai Tucson", category: "SUV", seats: "5 seats", price: "€50", image: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=900&q=85" },
-  { name: "Dacia Sandero", category: "Comfort", seats: "5 seats", price: "€25", image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=900&q=85" },
-];
+import { Suspense } from "react";
+import VehicleImage from "./components/VehicleImage";
+import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../lib/vehicles";
 
 const benefits = [
   ["01", "Unbeatable pricing", "Clear, competitive rates with no surprises."],
@@ -21,7 +14,33 @@ const reviews = [
   ["“", "Airport delivery made our arrival stress-free. Everything was clear and well organised.", "Emma R.", "France"],
 ];
 
+type PublicReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  customer_name: string;
+  vehicle_name: string;
+  created_at: string;
+};
+
+async function getApprovedReviews(): Promise<PublicReview[]> {
+  const configuredUrl = process.env.JRIFGH_API_URL || "http://127.0.0.1:8000";
+  const apiBaseUrl = configuredUrl.endsWith("/") ? configuredUrl.slice(0, -1) : configuredUrl;
+
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/reviews/public`, {
+      cache: "no-store",
+    });
+
+    if (!response.ok) return [];
+    return await response.json();
+  } catch {
+    return [];
+  }
+}
+
 export default function Home() {
+
   return (
     <main>
       <section className="hero">
@@ -60,17 +79,107 @@ export default function Home() {
 
       <section className="fleet section" id="fleet">
         <div className="section-heading"><span className="kicker">FIND YOUR PERFECT RIDE</span><h2>Our Exclusive Collection</h2><p>Choose a car that fits your plans, your comfort and your budget.</p></div>
-        <div className="fleet-tabs"><span className="selected">All Cars</span><span>Economy</span><span>Comfort</span><span>SUV</span></div>
-        <div className="car-grid">{cars.map((car)=><article className="car-card" key={car.name}><div className="car-image"><img src={car.image} alt={car.name} loading="lazy" /></div><div className="car-meta"><span>{car.category}</span><span>{car.seats}</span></div><div className="car-title-row"><h3>{car.name}</h3><strong>{car.price}<small> / day</small></strong></div><a href="#booking" className="car-book">Enquire now <span>→</span></a></article>)}</div>
-        <a href="#booking" className="view-fleet">View All Vehicles <span>→</span></a>
+        <Suspense fallback={<p>Loading our vehicles...</p>}><HomeFleetVehicles /></Suspense>
+        <a href="/our-fleet" className="view-fleet">View All Vehicles <span>→</span></a>
       </section>
 
-      <section className="reviews section" id="reviews">
-        <div className="section-heading"><span className="kicker">CUSTOMER STORIES</span><h2>What Our Happy Customers Say</h2><p>Good service makes every journey better.</p></div>
-        <div className="review-grid">{reviews.map(([mark,quote,name,place])=><article className="review-card" key={name}><span className="quote-mark">{mark}</span><div className="stars">★★★★★</div><p>{quote}</p><div className="review-person"><span className="person-avatar">{name.charAt(0)}</span><span><b>{name}</b><small>{place}</small></span></div></article>)}</div>
-      </section>
+      <Suspense fallback={<section className="reviews section"><p>Loading customer reviews...</p></section>}>
+        <CustomerReviews />
+      </Suspense>
 
       <section className="discover" id="how"><div><span className="kicker light">MADE FOR DISCOVERY</span><h2>Discover Morocco.<br /><em>Make it yours.</em></h2><p>From the Atlantic coast to the Atlas Mountains, take the scenic route and make every mile memorable.</p><a className="white-btn" href="#booking">Start Your Journey <span>→</span></a></div></section>
     </main>
+  );
+}
+
+
+
+async function CustomerReviews() {
+  const approvedReviews = await getApprovedReviews();
+
+  return (
+    <section className="reviews section" id="reviews">
+      <div className="section-heading"><span className="kicker">CUSTOMER STORIES</span><h2>What Our Happy Customers Say</h2><p>Good service makes every journey better.</p></div>
+      <div className="review-grid">
+        {[
+          ...approvedReviews.map((review) => ({
+            id: review.id,
+            quote: review.comment,
+            name: review.customer_name,
+            detail: review.vehicle_name,
+            rating: review.rating,
+          })),
+          ...reviews.map(([, quote, name, place], index) => ({
+            id: `sample-${index}`,
+            quote,
+            name,
+            detail: place,
+            rating: 5,
+          })),
+        ].slice(0, 6).map((review) => (
+          <article className="review-card" key={review.id}>
+            <span className="quote-mark">“</span>
+            <div className="stars" aria-label={`${review.rating} out of 5 stars`}>
+              {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}
+            </div>
+            <p>{review.quote}</p>
+            <div className="review-person">
+              <span className="person-avatar">{review.name.charAt(0)}</span>
+              <span><b>{review.name}</b><small>{review.detail}</small></span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function HomeFleetVehicles() {
+  let vehicles: Vehicle[];
+
+  try {
+    vehicles = await getVehicles();
+  } catch {
+    return <p role="alert">We couldn’t load our vehicles right now. Please try again shortly.</p>;
+  }
+
+  if (vehicles.length === 0) {
+    return <p>Our vehicles are being added to the fleet. Please check back soon.</p>;
+  }
+
+  return (
+    <div className="car-grid">
+      {vehicles.map((vehicle) => {
+        const photo = vehicle.photos?.find((item) => item.is_primary) ?? vehicle.photos?.[0];
+        const fallback = getVehicleFallbackImages(vehicle)[0];
+
+        return (
+          <article className="car-card" key={vehicle.id}>
+            {photo || fallback ? (
+              <VehicleImage
+                className="car-image"
+                src={photo?.image_url ?? fallback}
+                fallbackSrc={fallback}
+                alt={photo?.alt_text || vehicle.name}
+                style={{ width: "100%", objectFit: "cover" }}
+              />
+            ) : (
+              <div className="car-image">PHOTO COMING SOON</div>
+            )}
+            <div className="car-meta">
+              <span>{vehicle.category}</span>
+              <span>{vehicle.transmission}</span>
+            </div>
+            <div className="car-title-row">
+              <h3><a href={`/vehicle/${vehicle.id}`}>{vehicle.name}</a></h3>
+            </div>
+            <div className="car-book">
+              <span>{vehicle.daily_rate} MAD / day</span>
+              <a href={`/vehicle/${vehicle.id}`}>View Details →</a>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }

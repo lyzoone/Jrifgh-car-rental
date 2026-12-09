@@ -48,7 +48,7 @@ export default function CancellationAndRefundPolicyPage() {
               law, JRIFGH will arrange it through the original payment method
               where possible, or explain an alternative process. The time for
               the funds to appear may depend on the payment provider and the
-              customer's bank. The final policy must explain any applicable
+              customer&apos;s bank. The final policy must explain any applicable
               processing steps and timelines.
             </p>
           </article>
@@ -57,7 +57,8 @@ export default function CancellationAndRefundPolicyPage() {
             <h3>5. Changing dates, times, or vehicles</h3>
             <p>
               Requests to change rental dates, pickup or return times, locations,
-              or vehicles are subject to availability and JRIFGH's agreement.
+              or vehicles are subject to availability and JRIFGH&apos;s agreement.
+
               A requested change is not accepted until the team confirms it.
               A change may affect the rental price.
             </p>

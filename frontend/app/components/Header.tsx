@@ -61,7 +61,7 @@ export default function Header() {
       }
 
       setAccount(null);
-      router.replace("/");
+      router.replace("/sign-in");
       router.refresh();
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "Sign out failed.");
@@ -91,9 +91,14 @@ export default function Header() {
       {checked && (
         account ? (
           <>
-            <a className="login-link" href={account.role === "Admin" ? "/admin/dashboard" : "/my-account"}>
-              {account.role === "Admin" ? "Admin Dashboard" : "My Account"}
-            </a>
+            {account.role === "Admin" ? (
+              <>
+                <a className="login-link" href="/admin/dashboard">Admin Dashboard</a>
+                <a className="login-link" href="/admin/reviews">Reviews</a>
+              </>
+            ) : (
+              <a className="login-link" href="/my-account">My Account</a>
+            )}
             <button
               type="button"
               className="login-link"

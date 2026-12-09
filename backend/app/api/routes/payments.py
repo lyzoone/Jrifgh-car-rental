@@ -413,7 +413,7 @@ def complete_sandbox_payment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Payment not found.",
         )
-
+    print(f"DEBUG sandbox outcome received: {data.outcome}", flush=True)
     provider_result = provider.simulate_payment_result(data.outcome)
     if payment.payment_status == provider_result.payment_status:
         return payment
