@@ -113,6 +113,7 @@ export default function AdminPaymentsPage() {
     paid: payments.filter((item) => item.payment_status === "Paid").length,
     pending: payments.filter((item) => item.payment_status === "Pending").length,
     refunded: payments.filter((item) => item.payment_status === "Refunded").length,
+    failed: payments.filter((item) => item.payment_status === "Failed").length,
   };
 
   return (
@@ -131,6 +132,7 @@ export default function AdminPaymentsPage() {
             ["Paid", counts.paid],
             ["Pending", counts.pending],
             ["Refunded", counts.refunded],
+            ["Failed", counts.failed],
           ].map(([label, value]) => (
             <div key={label} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "20px" }}>
               <p style={{ margin: "0 0 12px", color: "#66737b", fontSize: "9px", fontWeight: 800, letterSpacing: ".7px" }}>{String(label).toUpperCase()}</p>
