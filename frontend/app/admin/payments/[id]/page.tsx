@@ -19,6 +19,7 @@ type Payment = {
 };
 type Reservation = { id: string; reservation_number: string; customer_id: string };
 type Customer = { id: string; first_name: string; last_name: string; email: string; phone?: string | null };
+type Refund = { id: string; payment_id: string; amount: string | number; currency: string; refund_reason: string | null; refund_reference: string | null; refund_status: string; processed_at: string | null; created_at: string };
 
 const money = (value: string | number, currency: string) =>
   `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))} ${currency}`;
@@ -39,6 +40,10 @@ function AdminPaymentDetailsContent() {
   const [payment, setPayment] = useState<Payment | null>(null);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundMessage, setRefundMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -48,19 +53,20 @@ function AdminPaymentDetailsContent() {
       setLoading(true);
       setError("");
       try {
-        const [paymentResponse, reservationsResponse, customersResponse] = await Promise.all([
+        const [paymentResponse, reservationsResponse, customersResponse, refundsResponse] = await Promise.all([
           fetch(`/api/v1/admin/payments/${paymentId}`, { cache: "no-store", credentials: "same-origin" }),
           fetch("/api/v1/admin/reservations", { cache: "no-store", credentials: "same-origin" }),
           fetch("/api/v1/admin/customers", { cache: "no-store", credentials: "same-origin" }),
+          fetch("/api/v1/admin/refunds", { cache: "no-store", credentials: "same-origin" }),
         ]);
-        const failed = [paymentResponse, reservationsResponse, customersResponse].find((response) => !response.ok);
+        const failed = [paymentResponse, reservationsResponse, customersResponse, refundsResponse].find((response) => !response.ok);
         if (failed) {
           if (failed.status === 401 || failed.status === 403) throw new Error("Please sign in with an administrator account to view payment details.");
           if (paymentResponse.status === 404) throw new Error("Payment record not found.");
           throw new Error(`Payment details could not be loaded (HTTP ${failed.status}).`);
         }
-        const [paymentData, reservationData, customerData] = await Promise.all([
-          paymentResponse.json(), reservationsResponse.json(), customersResponse.json(),
+        const [paymentData, reservationData, customerData, refundData] = await Promise.all([
+          paymentResponse.json(), reservationsResponse.json(), customersResponse.json(), refundsResponse.json(),
         ]);
         const relatedReservation = reservationData.find((item: Reservation) => item.id === paymentData.reservation_id) ?? null;
         const relatedCustomer = relatedReservation
@@ -70,6 +76,7 @@ function AdminPaymentDetailsContent() {
           setPayment(paymentData);
           setReservation(relatedReservation);
           setCustomer(relatedCustomer);
+          setRefunds(refundData.filter((item: Refund) => item.payment_id === paymentData.id));
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Payment details could not be loaded.");
@@ -80,6 +87,40 @@ function AdminPaymentDetailsContent() {
     if (paymentId) void loadDetails();
     return () => { cancelled = true; };
   }, [paymentId]);
+
+  async function issueSandboxRefund() {
+    if (!payment || refundBusy) return;
+    const confirmed = window.confirm(
+      `Issue a FULL sandbox refund of ${money(payment.amount, payment.currency)}? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setRefundBusy(true);
+    setRefundMessage("");
+    try {
+      const response = await fetch("/api/v1/admin/refunds", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          payment_id: payment.id,
+          refund_reason: refundReason.trim() || null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || `Refund could not be processed (HTTP ${response.status}).`);
+      }
+      setRefunds((current) => [...current, data]);
+      setPayment((current) => current ? { ...current, payment_status: "Refunded" } : current);
+      setRefundMessage("Full sandbox refund recorded successfully.");
+      setRefundReason("");
+    } catch (err) {
+      setRefundMessage(err instanceof Error ? err.message : "Refund could not be processed.");
+    } finally {
+      setRefundBusy(false);
+    }
+  }
 
   const statusColor = payment?.payment_status === "Paid" ? "#18794e"
     : payment?.payment_status === "Failed" ? "#b42318"
@@ -133,8 +174,39 @@ function AdminPaymentDetailsContent() {
               <DetailRow label="Phone" value={customer?.phone ?? "—"} />
             </section>
 
+            {refunds.length > 0 && (
+              <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "24px", marginTop: "16px" }}>
+                <h2 style={{ margin: "0 0 8px", color: "#23323a", fontSize: "16px" }}>Refund History</h2>
+                {refunds.map((refund) => (
+                  <div key={refund.id} style={{ padding: "13px 0", borderBottom: "1px solid #edf1f2" }}>
+                    <p style={{ margin: "0 0 5px", color: "#18794e", fontSize: "11px", fontWeight: 800 }}>{refund.refund_status} · {money(refund.amount, refund.currency)}</p>
+                    <p style={{ margin: "0 0 4px", color: "#66737b", fontSize: "10px" }}>Reference: {refund.refund_reference ?? "—"}</p>
+                    <p style={{ margin: 0, color: "#879197", fontSize: "10px" }}>{refund.refund_reason || "No reason provided"} · {dateTime(refund.processed_at)}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {payment.payment_status === "Paid" && payment.payment_provider === "Sandbox" && (
+              <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "24px", marginTop: "16px" }}>
+                <h2 style={{ margin: "0 0 8px", color: "#23323a", fontSize: "16px" }}>Issue Full Sandbox Refund</h2>
+                <p style={{ margin: "0 0 14px", color: "#66737b", fontSize: "11px", lineHeight: 1.7 }}>
+                  This refunds the full payment amount in the local sandbox records only. No real payment provider or bank is contacted. The reservation status is managed separately.
+                </p>
+                <label htmlFor="refund-reason" style={{ display: "block", marginBottom: "6px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>Refund reason (optional)</label>
+                <textarea id="refund-reason" value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={3} maxLength={500}
+                  placeholder="Enter the reason for this refund"
+                  style={{ display: "block", width: "100%", boxSizing: "border-box", border: "1px solid #dfe7e9", borderRadius: "3px", padding: "11px", fontSize: "11px", marginBottom: "12px" }} />
+                <button type="button" onClick={issueSandboxRefund} disabled={refundBusy}
+                  style={{ border: 0, borderRadius: "3px", padding: "12px 16px", background: refundBusy ? "#9bb9bd" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: refundBusy ? "wait" : "pointer" }}>
+                  {refundBusy ? "PROCESSING…" : `REFUND FULL AMOUNT · ${money(payment.amount, payment.currency)}`}
+                </button>
+                {refundMessage && <p role="status" style={{ margin: "12px 0 0", color: refundMessage.includes("successfully") ? "#18794e" : "#a52b22", fontSize: "11px" }}>{refundMessage}</p>}
+              </section>
+            )}
+
             <p style={{ margin: "16px 0 0", padding: "14px 16px", background: "#fff8e9", border: "1px solid #f0e3c4", borderRadius: "4px", color: "#78633b", fontSize: "10px", lineHeight: 1.7 }}>
-              This page is read-only. Refund processing is not enabled here. No card numbers or security codes are displayed or stored.
+              Sandbox refunds only update local test records. Live-provider refunds are not enabled. No card numbers or security codes are stored.
             </p>
           </>
         )}
