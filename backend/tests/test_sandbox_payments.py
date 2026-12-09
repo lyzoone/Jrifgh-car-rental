@@ -486,3 +486,144 @@ def test_sandbox_completion_is_disabled_when_live_mode_is_selected(
 
     assert response.status_code == 404
 
+def test_admin_can_issue_one_full_sandbox_refund(
+    client, payment_setup, db_session
+):
+    payment = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Paid",
+        transaction_reference="sandbox_paid_test",
+        paid_at=datetime.now(timezone.utc),
+    )
+    db_session.add(payment)
+    db_session.flush()
+    authenticate(client, payment_setup["admin"])
+
+    response = client.post(
+        "/api/v1/admin/refunds",
+        json={"payment_id": str(payment.id), "refund_reason": "Customer cancellation"},
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["payment_id"] == str(payment.id)
+    assert data["amount"] == "500.00"
+    assert data["currency"] == "MAD"
+    assert data["refund_status"] == "Succeeded"
+    assert data["refund_reference"].startswith("sandbox_refund_")
+    assert data["processed_at"] is not None
+    db_session.refresh(payment)
+    assert payment.payment_status == "Refunded"
+
+
+def test_admin_cannot_refund_same_payment_twice(
+    client, payment_setup, db_session
+):
+    payment = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Paid",
+    )
+    db_session.add(payment)
+    db_session.flush()
+    authenticate(client, payment_setup["admin"])
+    payload = {"payment_id": str(payment.id)}
+
+    first = client.post("/api/v1/admin/refunds", json=payload)
+    second = client.post("/api/v1/admin/refunds", json=payload)
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+
+
+def test_admin_refund_rejects_unpaid_or_non_sandbox_payment(
+    client, payment_setup, db_session
+):
+    pending = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Pending",
+    )
+    live = Payment(
+        reservation_id=payment_setup["other_reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Payzone",
+        payment_status="Paid",
+    )
+    db_session.add_all([pending, live])
+    db_session.flush()
+    authenticate(client, payment_setup["admin"])
+
+    unpaid_response = client.post(
+        "/api/v1/admin/refunds", json={"payment_id": str(pending.id)}
+    )
+    live_response = client.post(
+        "/api/v1/admin/refunds", json={"payment_id": str(live.id)}
+    )
+
+    assert unpaid_response.status_code == 409
+    assert live_response.status_code == 409
+
+
+def test_sandbox_refunds_are_disabled_in_production(
+    client, payment_setup, db_session, monkeypatch
+):
+    from app.api.routes import admin as admin_route
+
+    payment = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Paid",
+    )
+    db_session.add(payment)
+    db_session.flush()
+    monkeypatch.setattr(
+        admin_route,
+        "get_settings",
+        lambda: SimpleNamespace(environment="production", payment_mode="sandbox"),
+    )
+    authenticate(client, payment_setup["admin"])
+
+    response = client.post(
+        "/api/v1/admin/refunds", json={"payment_id": str(payment.id)}
+    )
+
+    assert response.status_code == 404
+
+
+def test_customer_cannot_issue_admin_refund(
+    client, payment_setup, db_session
+):
+    payment = Payment(
+        reservation_id=payment_setup["reservation"].id,
+        amount=Decimal("500.00"),
+        currency="MAD",
+        payment_method="Card",
+        payment_provider="Sandbox",
+        payment_status="Paid",
+    )
+    db_session.add(payment)
+    db_session.flush()
+    authenticate(client, payment_setup["user"])
+
+    response = client.post(
+        "/api/v1/admin/refunds", json={"payment_id": str(payment.id)}
+    )
+
+    assert response.status_code == 403
+
