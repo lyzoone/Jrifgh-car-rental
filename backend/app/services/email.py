@@ -71,3 +71,71 @@ def send_guest_reservation_access_email(
     except Exception:
         logger.exception("Unable to deliver guest reservation email.")
         return False
+
+
+def send_guest_review_invitation_email(
+    *,
+    recipient: str,
+    reservation_number: str,
+    review_url: str,
+    expires_in_days: int,
+) -> bool:
+    """Invite a guest to review a completed reservation."""
+    settings = get_settings()
+    if not all(
+        (
+            settings.public_app_url,
+            settings.mail_smtp_host,
+            settings.mail_from_email,
+        )
+    ):
+        logger.warning(
+            "Guest review invitation was not sent because mail settings are incomplete."
+        )
+        return False
+
+    message = EmailMessage()
+    message["Subject"] = f"How was your JRIFGH rental? ({reservation_number})"
+    message["From"] = settings.mail_from_email
+    message["To"] = recipient
+    message.set_content(
+        "Thank you for choosing JRIFGH.\n\n"
+        f"Your reservation {reservation_number} is complete. "
+        "We would appreciate your feedback.\n\n"
+        f"Share your review here:\n{review_url}\n\n"
+        f"This secure review link expires in {expires_in_days} days "
+        "and can only be used once.\n\n"
+        "JRIFGH Car Rental"
+    )
+    message.add_alternative(
+        f"""<!doctype html>
+<html>
+  <body style="font-family:Arial,sans-serif;color:#263b43;line-height:1.6">
+    <h2 style="color:#174c58">How was your JRIFGH rental?</h2>
+    <p>Your reservation <strong>{reservation_number}</strong> is complete.</p>
+    <p>We would appreciate your feedback about your experience.</p>
+    <p><a href="{review_url}" style="display:inline-block;background:#08717d;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Write a Review</a></p>
+    <p>This secure link expires in {expires_in_days} days and can only be used once.</p>
+    <p>JRIFGH Car Rental</p>
+  </body>
+</html>""",
+        subtype="html",
+    )
+
+    try:
+        with smtplib.SMTP(
+            settings.mail_smtp_host,
+            settings.mail_smtp_port,
+            timeout=20,
+        ) as server:
+            server.starttls()
+            if settings.mail_smtp_username and settings.mail_smtp_password:
+                server.login(
+                    settings.mail_smtp_username,
+                    settings.mail_smtp_password.get_secret_value(),
+                )
+            server.send_message(message)
+        return True
+    except Exception:
+        logger.exception("Unable to deliver guest review invitation email.")
+        return False

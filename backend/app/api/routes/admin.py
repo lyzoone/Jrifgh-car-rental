@@ -1,5 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+import hashlib
+import secrets
+from datetime import datetime, timezone, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import ValidationError
@@ -10,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_role
 from app.db.session import get_db
 from app.core.config import get_settings
-from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
+from app.services.email import send_guest_review_invitation_email
+from app.models import Customer, GuestReviewAccess, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.admin import AdminCustomerRead
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
@@ -362,7 +365,7 @@ def update_reservation_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Admin")),
 ):
-    """Change a reservation's status and record who made the change."""
+    """Change reservation status and invite completed guests to review."""
 
     reservation = db.scalar(
         select(Reservation)
@@ -370,10 +373,7 @@ def update_reservation_status(
         .with_for_update()
     )
     if reservation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Reservation not found.",
-        )
+        raise HTTPException(status_code=404, detail="Reservation not found.")
 
     current_status = reservation.reservation_status
     target_status = data.reservation_status
@@ -385,14 +385,11 @@ def update_reservation_status(
     }
 
     if target_status == current_status:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The reservation already has this status.",
-        )
+        raise HTTPException(status_code=409, detail="The reservation already has this status.")
 
     if target_status not in allowed_transitions[current_status]:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
+            status_code=409,
             detail=f"Cannot change a reservation from {current_status} to {target_status}.",
         )
 
@@ -405,9 +402,24 @@ def update_reservation_status(
         ) or 0
         if paid_total < reservation.total_price:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
+                status_code=409,
                 detail="A reservation can only be confirmed after its full payment has been verified.",
             )
+
+    review_token = None
+    review_email = None
+    review_expiry_days = 90
+
+    if target_status == "Completed" and reservation.customer.user is None:
+        review_token = secrets.token_urlsafe(32)
+        review_email = reservation.customer.email
+        db.add(
+            GuestReviewAccess(
+                reservation_id=reservation.id,
+                token_hash=hashlib.sha256(review_token.encode()).hexdigest(),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=review_expiry_days),
+            )
+        )
 
     reservation.reservation_status = target_status
     db.add(
@@ -425,11 +437,24 @@ def update_reservation_status(
     except IntegrityError:
         db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
+            status_code=409,
             detail="The status change conflicts with another confirmed reservation or a database constraint.",
         )
 
     db.refresh(reservation)
+
+    if review_token and review_email:
+        settings = get_settings()
+        review_url = (
+            f"{settings.public_app_url.rstrip('/')}/guest-review#token={review_token}"
+        )
+        send_guest_review_invitation_email(
+            recipient=review_email,
+            reservation_number=reservation.reservation_number,
+            review_url=review_url,
+            expires_in_days=review_expiry_days,
+        )
+
     return reservation
 
 
