@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import ValidationError
@@ -8,12 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.db.session import get_db
+from app.core.config import get_settings
 from app.models import Customer, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.admin import AdminCustomerRead
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
 from app.schemas.payment import PaymentRead
-from app.schemas.refund import RefundRead
+from app.schemas.refund import RefundCreate, RefundRead
 from app.schemas.pricing_rule import (
     PricingRuleCreate,
     PricingRuleRead,
@@ -1041,6 +1043,83 @@ def delete_vehicle_photo(
     db.delete(photo)
     db.commit()
     return {"message": "Vehicle photo deleted."}
+
+
+@router.post(
+    "/refunds",
+    response_model=RefundRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_sandbox_refund(
+    data: RefundCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Issue a full refund for a paid sandbox payment; never contacts a provider."""
+    settings = get_settings()
+    if (
+        settings.environment == "production"
+        or getattr(settings, "payment_mode", "sandbox") != "sandbox"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sandbox refunds are not available.",
+        )
+
+    payment = db.scalar(
+        select(Payment)
+        .where(Payment.id == data.payment_id)
+        .with_for_update()
+    )
+    if payment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found.",
+        )
+
+    if payment.payment_provider != "Sandbox":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only sandbox payments can be refunded through this endpoint.",
+        )
+    if payment.payment_status != "Paid":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only paid payments can be refunded.",
+        )
+
+    existing_refund = db.scalar(
+        select(Refund.id).where(Refund.payment_id == payment.id).limit(1)
+    )
+    if existing_refund is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A refund has already been recorded for this payment.",
+        )
+
+    refund = Refund(
+        payment_id=payment.id,
+        amount=payment.amount,
+        currency=payment.currency,
+        refund_reason=data.refund_reason,
+        refund_reference=f"sandbox_refund_{uuid.uuid4().hex}",
+        refund_status="Succeeded",
+        processed_at=datetime.now(timezone.utc),
+    )
+    payment.payment_status = "Refunded"
+    db.add(refund)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The sandbox refund could not be recorded.",
+        )
+
+    db.refresh(refund)
+    return refund
 
 
 @router.get(
