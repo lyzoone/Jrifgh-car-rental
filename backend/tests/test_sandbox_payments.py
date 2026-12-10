@@ -1,5 +1,7 @@
+import hashlib
+import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -15,6 +17,7 @@ from app.db.session import engine
 from app.main import app
 from app.models import (
     Customer,
+    GuestReservationAccess,
     Location,
     Payment,
     Reservation,
@@ -626,4 +629,89 @@ def test_customer_cannot_issue_admin_refund(
     )
 
     assert response.status_code == 403
+
+@pytest.fixture
+def guest_access(db_session, payment_setup):
+    token = secrets.token_urlsafe(32)
+    access = GuestReservationAccess(
+        reservation_id=payment_setup["reservation"].id,
+        token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    db_session.add(access)
+    db_session.flush()
+    return token
+
+
+def test_guest_can_start_sandbox_checkout_with_server_amount(
+    client, payment_setup, guest_access, db_session
+):
+    response = client.post(
+        "/api/v1/payments/guest/checkout",
+        json={"token": guest_access},
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["amount"] == "500.00"
+    assert data["currency"] == "MAD"
+    assert data["payment_provider"] == "Sandbox"
+    assert data["payment_status"] == "Pending"
+    assert data["mode"] == "sandbox"
+
+    payment = db_session.get(Payment, data["payment_id"])
+    assert payment is not None
+    assert payment.payment_status == "Pending"
+
+
+def test_guest_sandbox_success_confirms_reservation(
+    client, payment_setup, guest_access, db_session
+):
+    checkout = client.post(
+        "/api/v1/payments/guest/checkout",
+        json={"token": guest_access},
+    )
+    payment_id = checkout.json()["payment_id"]
+
+    response = client.post(
+        f"/api/v1/payments/guest/{payment_id}/sandbox/complete",
+        json={"token": guest_access, "outcome": "success"},
+    )
+
+    assert checkout.status_code == 201
+    assert response.status_code == 200
+    assert response.json()["payment_status"] == "Paid"
+    assert response.json()["transaction_reference"].startswith("sandbox_")
+    db_session.refresh(payment_setup["reservation"])
+    assert payment_setup["reservation"].reservation_status == "Confirmed"
+
+
+def test_guest_sandbox_failure_leaves_reservation_pending(
+    client, payment_setup, guest_access, db_session
+):
+    checkout = client.post(
+        "/api/v1/payments/guest/checkout",
+        json={"token": guest_access},
+    )
+    payment_id = checkout.json()["payment_id"]
+
+    response = client.post(
+        f"/api/v1/payments/guest/{payment_id}/sandbox/complete",
+        json={"token": guest_access, "outcome": "failure"},
+    )
+
+    assert checkout.status_code == 201
+    assert response.status_code == 200
+    assert response.json()["payment_status"] == "Failed"
+    db_session.refresh(payment_setup["reservation"])
+    assert payment_setup["reservation"].reservation_status == "Pending"
+
+
+def test_guest_checkout_rejects_invalid_private_token(client, payment_setup):
+    response = client.post(
+        "/api/v1/payments/guest/checkout",
+        json={"token": secrets.token_urlsafe(32)},
+    )
+
+    assert response.status_code == 404
 
