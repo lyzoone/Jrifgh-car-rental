@@ -56,6 +56,9 @@ export default function SignInPage() {
             <label style={labelStyle}>Password
               <input required type="password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" style={fieldStyle} />
             </label>
+            <p style={{ textAlign: "right", marginTop: "10px", fontSize: "11px" }}>
+              <a href="/forgot-password" style={{ color: "#087c8b", fontWeight: 700 }}>Forgot password?</a>
+            </p>
             {error && <p role="alert" style={{ marginTop: "16px", padding: "12px", background: "#fff1f0", border: "1px solid #f0ceca", color: "#963b32", borderRadius: "4px", fontSize: "12px" }}>{error}</p>}
             <button type="submit" className="primary-btn" disabled={loading} style={{ width: "100%", border: 0, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.7 : 1, marginTop: "22px" }}>{loading ? "Signing in..." : "Sign In"}</button>
           </form>

@@ -1,7 +1,9 @@
-from datetime import datetime, timezone
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,10 +15,14 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
+from app.models import PasswordResetToken
+from app.services.email import send_password_reset_email
 from app.models import Customer, User
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     RegisterRequest,
     RegisterResponse,
 )
@@ -129,7 +135,10 @@ def login(
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
 
-    access_token = create_access_token(subject=str(user.id))
+    access_token = create_access_token(
+        subject=str(user.id),
+        token_version=user.token_version,
+    )
 
     response.set_cookie(
         key="access_token",
@@ -185,3 +194,110 @@ def logout(response: Response):
     )
 
     return {"message": "Logout successful."}
+
+
+
+@router.post("/password-reset/request", status_code=status.HTTP_200_OK)
+def request_password_reset(
+    data: PasswordResetRequest,
+    db: Session = Depends(get_db),
+):
+    """Send a password-reset link without revealing whether an account exists."""
+
+    generic_message = (
+        "If an active account exists for that email, "
+        "a password-reset link will be sent."
+    )
+    email = str(data.email).strip().lower()
+
+    user = db.scalar(
+        select(User)
+        .where(func.lower(User.email) == email)
+        .with_for_update()
+    )
+
+    if user is None or not user.is_active:
+        return {"message": generic_message}
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    expires_in_minutes = 30
+    now = datetime.now(timezone.utc)
+
+    db.execute(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id
+        )
+    )
+
+    reset_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=now + timedelta(minutes=expires_in_minutes),
+    )
+    db.add(reset_token)
+    db.commit()
+
+    settings = get_settings()
+    if settings.public_app_url:
+        reset_url = (
+            f"{settings.public_app_url.rstrip('/')}"
+            f"/reset-password?token={raw_token}"
+        )
+        send_password_reset_email(
+            recipient=user.email,
+            reset_url=reset_url,
+            expires_in_minutes=expires_in_minutes,
+        )
+
+    return {"message": generic_message}
+
+
+@router.post("/password-reset/confirm", status_code=status.HTTP_200_OK)
+def confirm_password_reset(
+    data: PasswordResetConfirm,
+    db: Session = Depends(get_db),
+):
+    """Consume a valid reset token and update the account password."""
+
+    token_hash = hashlib.sha256(
+        data.token.encode("utf-8")
+    ).hexdigest()
+
+    reset_token = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == token_hash)
+        .with_for_update()
+    )
+
+    now = datetime.now(timezone.utc)
+
+    if (
+        reset_token is None
+        or reset_token.used_at is not None
+        or reset_token.expires_at <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password-reset link is invalid or expired.",
+        )
+
+    user = db.scalar(
+        select(User)
+        .where(User.id == reset_token.user_id)
+        .with_for_update()
+    )
+
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password-reset link is invalid or expired.",
+        )
+
+    user.password_hash = hash_password(data.new_password)
+    user.token_version += 1
+    reset_token.used_at = now
+
+    db.commit()
+
+    return {"message": "Your password has been reset successfully."}

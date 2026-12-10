@@ -26,6 +26,7 @@ def verify_password(
 def create_access_token(
     subject: str,
     expires_delta: timedelta | None = None,
+    token_version: int = 0,
 ) -> str:
     """Create a signed JWT access token."""
 
@@ -41,6 +42,7 @@ def create_access_token(
 
     payload = {
         "sub": subject,
+        "ver": token_version,
         "iat": now,
         "exp": expire,
     }

@@ -1,4 +1,8 @@
+import hashlib
 import uuid
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,10 +10,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.core.security import hash_password, verify_password
+from app.api.routes import auth as auth_routes
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from app.db.session import engine
 from app.main import app
-from app.models import Customer, User
+from app.models import Customer, PasswordResetToken, User
 
 
 @pytest.fixture
@@ -250,3 +259,149 @@ def test_current_account_rejects_unauthenticated_request(client):
     response = client.get("/api/v1/auth/me")
 
     assert response.status_code == 401
+
+
+
+def test_password_reset_request_sends_hashed_one_time_token(
+    client, db_session, monkeypatch
+):
+    user = create_user(db_session)
+    sent_emails = []
+
+    monkeypatch.setattr(
+        auth_routes,
+        "get_settings",
+        lambda: SimpleNamespace(public_app_url="https://example.com"),
+    )
+    monkeypatch.setattr(
+        auth_routes,
+        "send_password_reset_email",
+        lambda **kwargs: sent_emails.append(kwargs) or True,
+    )
+
+    response = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": user.email},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"] == (
+        "If an active account exists for that email, "
+        "a password-reset link will be sent."
+    )
+    assert len(sent_emails) == 1
+
+    reset_url = sent_emails[0]["reset_url"]
+    raw_token = parse_qs(urlparse(reset_url).query)["token"][0]
+    stored_token = db_session.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id
+        )
+    )
+
+    assert stored_token is not None
+    assert stored_token.token_hash == hashlib.sha256(
+        raw_token.encode()
+    ).hexdigest()
+    assert stored_token.token_hash != raw_token
+    assert sent_emails[0]["expires_in_minutes"] == 30
+
+
+def test_password_reset_request_does_not_reveal_unknown_email(
+    client, monkeypatch
+):
+    sent_emails = []
+    monkeypatch.setattr(
+        auth_routes,
+        "send_password_reset_email",
+        lambda **kwargs: sent_emails.append(kwargs) or True,
+    )
+
+    response = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "unknown@example.com"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"] == (
+        "If an active account exists for that email, "
+        "a password-reset link will be sent."
+    )
+    assert sent_emails == []
+
+
+def test_password_reset_rejects_expired_token(client, db_session):
+    user = create_user(db_session)
+    raw_token = "expired-test-token-" + uuid.uuid4().hex
+    reset_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
+        expires_at=datetime.now(timezone.utc) - timedelta(minutes=1),
+    )
+    db_session.add(reset_token)
+    db_session.flush()
+
+    response = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": raw_token,
+            "new_password": "NewStrongPassword123!",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "This password-reset link is invalid or expired."
+    )
+    assert not verify_password(
+        "NewStrongPassword123!",
+        user.password_hash,
+    )
+
+
+def test_password_reset_changes_password_invalidates_sessions_and_token(
+    client, db_session
+):
+    user = create_user(db_session)
+    old_password = "StrongTestPassword123!"
+    old_token = create_access_token(
+        subject=str(user.id),
+        token_version=user.token_version,
+    )
+    raw_token = "valid-test-token-" + uuid.uuid4().hex
+
+    reset_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+    )
+    db_session.add(reset_token)
+    db_session.flush()
+
+    client.cookies.set("access_token", old_token)
+
+    response = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": raw_token,
+            "new_password": "NewStrongPassword123!",
+        },
+    )
+
+    assert response.status_code == 200
+    assert verify_password("NewStrongPassword123!", user.password_hash)
+    assert not verify_password(old_password, user.password_hash)
+    assert user.token_version == 1
+    assert reset_token.used_at is not None
+
+    old_session_response = client.get("/api/v1/auth/me")
+    assert old_session_response.status_code == 401
+
+    reused_token_response = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": raw_token,
+            "new_password": "AnotherStrongPassword123!",
+        },
+    )
+    assert reused_token_response.status_code == 400
