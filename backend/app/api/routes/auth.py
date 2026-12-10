@@ -2,7 +2,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,6 +17,7 @@ from app.core.security import (
 from app.db.session import get_db
 from app.models import PasswordResetToken
 from app.services.email import send_password_reset_email
+from app.services.auth_rate_limit import consume_rate_limits, clear_rate_limits
 from app.models import Customer, User
 from app.schemas.auth import (
     LoginRequest,
@@ -41,8 +42,13 @@ router = APIRouter(
 )
 def register_customer(
     data: RegisterRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
+    allowed, _ = consume_rate_limits(db, [("register_ip", request.client.host if request.client else "unknown")], limit=5, window_seconds=3600)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many registration attempts. Please try again later.")
+
     email = str(data.email).strip().lower()
 
     existing_user = db.scalar(
@@ -107,9 +113,13 @@ def register_customer(
 def login(
     data: LoginRequest,
     response: Response,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     email = str(data.email).strip().lower()
+    allowed, rate_limit_keys = consume_rate_limits(db, [("login_email", email), ("login_ip", request.client.host if request.client else "unknown")], limit=5, window_seconds=900)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many login attempts. Please try again later.")
 
     user = db.scalar(
         select(User).where(func.lower(User.email) == email)
@@ -130,6 +140,7 @@ def login(
             detail="Incorrect email or password.",
         )
 
+    clear_rate_limits(db, rate_limit_keys)
     settings = get_settings()
 
     user.last_login_at = datetime.now(timezone.utc)
@@ -200,6 +211,7 @@ def logout(response: Response):
 @router.post("/password-reset/request", status_code=status.HTTP_200_OK)
 def request_password_reset(
     data: PasswordResetRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """Send a password-reset link without revealing whether an account exists."""
@@ -209,6 +221,9 @@ def request_password_reset(
         "a password-reset link will be sent."
     )
     email = str(data.email).strip().lower()
+    allowed, _ = consume_rate_limits(db, [("reset_email", email), ("reset_ip", request.client.host if request.client else "unknown")], limit=3, window_seconds=3600)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many password-reset requests. Please try again later.")
 
     user = db.scalar(
         select(User)

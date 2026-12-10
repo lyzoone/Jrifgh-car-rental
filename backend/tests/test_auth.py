@@ -405,3 +405,49 @@ def test_password_reset_changes_password_invalidates_sessions_and_token(
         },
     )
     assert reused_token_response.status_code == 400
+
+
+def test_registration_rate_limit_blocks_sixth_attempt(client):
+    for _ in range(5):
+        response = client.post("/api/v1/auth/register", json=registration_payload())
+        assert response.status_code == 201
+
+    response = client.post("/api/v1/auth/register", json=registration_payload())
+    assert response.status_code == 429
+
+
+def test_login_rate_limit_blocks_sixth_attempt(client):
+    email = f"limited-{uuid.uuid4().hex}@example.com"
+    for _ in range(5):
+        response = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"})
+        assert response.status_code == 401
+
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"})
+    assert response.status_code == 429
+
+
+def test_password_reset_rate_limit_blocks_fourth_request(client):
+    email = f"limited-{uuid.uuid4().hex}@example.com"
+    for _ in range(3):
+        response = client.post("/api/v1/auth/password-reset/request", json={"email": email})
+        assert response.status_code == 200
+
+    response = client.post("/api/v1/auth/password-reset/request", json={"email": email})
+    assert response.status_code == 429
+
+
+def test_successful_login_resets_rate_limits(client, db_session):
+    email = f"reset-{uuid.uuid4().hex}@example.com"
+    password = "StrongTestPassword123!"
+    create_user(db_session, email=email, password=password)
+
+    for _ in range(4):
+        response = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"})
+        assert response.status_code == 401
+
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200
+
+    for _ in range(5):
+        response = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"})
+        assert response.status_code == 401
