@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.core.config import get_settings
 from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.reservations import router as reservations_router
@@ -11,7 +12,13 @@ from app.api.routes.reviews import (
     router as reviews_router,
     admin_reviews_router,
 )
-app = FastAPI(title="JRIFGH API")
+settings = get_settings()
+app = FastAPI(
+    title="JRIFGH API",
+    docs_url=None if settings.environment == "production" else "/docs",
+    redoc_url=None if settings.environment == "production" else "/redoc",
+    openapi_url=None if settings.environment == "production" else "/openapi.json",
+)
 
 
 @app.get("/")
