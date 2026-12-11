@@ -2,6 +2,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core.config import get_settings
 from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
@@ -16,12 +17,24 @@ from app.api.routes.reviews import (
     admin_reviews_router,
 )
 settings = get_settings()
+
+
+def _trusted_hosts() -> list[str]:
+    """Allow only the configured public hostname in production."""
+    if settings.environment != "production":
+        return ["*"]
+
+    hostname = urlsplit(settings.public_app_url or "").hostname
+    return [hostname.lower().rstrip(".")] if hostname else []
+
+
 app = FastAPI(
     title="JRIFGH API",
     docs_url=None if settings.environment == "production" else "/docs",
     redoc_url=None if settings.environment == "production" else "/redoc",
     openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts())
 
 
 def _request_origin(value: str | None) -> str | None:
