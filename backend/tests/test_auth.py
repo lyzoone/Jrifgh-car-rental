@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import main as main_module
 from app.api.deps import get_db
 from app.api.routes import auth as auth_routes
 from app.core.security import (
@@ -274,6 +275,68 @@ def test_current_account_rejects_expired_access_token(client, db_session):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired authentication token."
+
+
+@pytest.mark.parametrize("origin", [None, "https://attacker.example"])
+def test_production_rejects_cookie_mutations_from_untrusted_origin(
+    client, monkeypatch, origin
+):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example"
+    )
+    client.cookies.set("access_token", "present-cookie")
+    headers = {} if origin is None else {"Origin": origin}
+
+    response = client.post("/api/v1/auth/logout", headers=headers)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Request origin is not allowed."
+
+
+def test_production_allows_cookie_mutation_from_configured_origin(
+    client, monkeypatch
+):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example/"
+    )
+    client.cookies.set("access_token", "present-cookie")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Origin": "https://jr.example"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_production_does_not_apply_csrf_check_to_payment_webhooks(
+    client, monkeypatch
+):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example"
+    )
+    client.cookies.set("access_token", "present-cookie")
+
+    response = client.post("/api/v1/payments/webhooks/charipay")
+
+    assert response.status_code != 403
+
+
+def test_production_does_not_apply_csrf_check_to_safe_requests(
+    client, monkeypatch
+):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example"
+    )
+    client.cookies.set("access_token", "present-cookie")
+
+    response = client.get("/")
+
+    assert response.status_code == 200
 
 
 
