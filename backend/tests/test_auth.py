@@ -261,6 +261,21 @@ def test_current_account_rejects_unauthenticated_request(client):
     assert response.status_code == 401
 
 
+def test_current_account_rejects_expired_access_token(client, db_session):
+    user = create_user(db_session)
+    expired_token = create_access_token(
+        subject=str(user.id),
+        expires_delta=timedelta(seconds=-1),
+        token_version=user.token_version,
+    )
+    client.cookies.set("access_token", expired_token)
+
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired authentication token."
+
+
 
 def test_password_reset_request_sends_hashed_one_time_token(
     client, db_session, monkeypatch
