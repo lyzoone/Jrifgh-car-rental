@@ -37,7 +37,7 @@ def _request_origin(value: str | None) -> str | None:
     if (
         parsed.scheme.lower() not in {"http", "https"}
         or not parsed.netloc
-        or parsed.path
+        or parsed.path not in {"", "/"}
         or parsed.query
         or parsed.fragment
         or parsed.username is not None
