@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -529,3 +530,29 @@ def test_successful_login_resets_rate_limits(client, db_session):
     for _ in range(5):
         response = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"})
         assert response.status_code == 401
+
+
+
+def test_production_trusted_host_allows_only_configured_hostname(monkeypatch):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example"
+    )
+    protected_app = TrustedHostMiddleware(
+        app, allowed_hosts=main_module._trusted_hosts()
+    )
+
+    with TestClient(protected_app) as test_client:
+        trusted_response = test_client.get("/", headers={"Host": "jr.example"})
+        untrusted_response = test_client.get(
+            "/", headers={"Host": "attacker.example"}
+        )
+
+    assert trusted_response.status_code == 200
+    assert untrusted_response.status_code == 400
+
+
+def test_development_trusted_hosts_remain_unrestricted(monkeypatch):
+    monkeypatch.setattr(main_module.settings, "environment", "development")
+
+    assert main_module._trusted_hosts() == ["*"]
