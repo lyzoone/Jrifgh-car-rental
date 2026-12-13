@@ -139,3 +139,71 @@ def send_guest_review_invitation_email(
     except Exception:
         logger.exception("Unable to deliver guest review invitation email.")
         return False
+
+
+def send_password_reset_email(
+    *,
+    recipient: str,
+    reset_url: str,
+    expires_in_minutes: int,
+) -> bool:
+    """Send a time-limited password-reset link."""
+    from html import escape
+
+    settings = get_settings()
+
+    if not all(
+        (
+            settings.public_app_url,
+            settings.mail_smtp_host,
+            settings.mail_from_email,
+        )
+    ):
+        logger.warning("Password-reset email skipped: mail settings are incomplete.")
+        return False
+
+    safe_url = escape(reset_url, quote=True)
+
+    message = EmailMessage()
+    message["Subject"] = "Reset your JRIFGH account password"
+    message["From"] = settings.mail_from_email
+    message["To"] = recipient
+    message.set_content(
+        "We received a request to reset your JRIFGH account password.\n\n"
+        f"Use this secure link to choose a new password:\n{reset_url}\n\n"
+        f"This link expires in {expires_in_minutes} minutes and can only be used once.\n\n"
+        "If you did not request this change, you can ignore this email.\n\n"
+        "JRIFGH Car Rental"
+    )
+    message.add_alternative(
+        f"""<!doctype html>
+<html>
+  <body style="font-family:Arial,sans-serif;color:#263b43;line-height:1.6">
+    <h2 style="color:#174c58">Reset your password</h2>
+    <p>We received a request to reset your JRIFGH account password.</p>
+    <p><a href="{safe_url}" style="display:inline-block;background:#08717d;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Reset Password</a></p>
+    <p>This secure link expires in {expires_in_minutes} minutes and can only be used once.</p>
+    <p>If you did not request this change, you can ignore this email.</p>
+    <p>JRIFGH Car Rental</p>
+  </body>
+</html>""",
+        subtype="html",
+    )
+
+    try:
+        with smtplib.SMTP(
+            settings.mail_smtp_host,
+            settings.mail_smtp_port,
+            timeout=20,
+        ) as server:
+            server.starttls()
+            if settings.mail_smtp_username and settings.mail_smtp_password:
+                server.login(
+                    settings.mail_smtp_username,
+                    settings.mail_smtp_password.get_secret_value(),
+                )
+            server.send_message(message)
+        return True
+    except Exception:
+        logger.exception("Unable to deliver password-reset email.")
+        return False

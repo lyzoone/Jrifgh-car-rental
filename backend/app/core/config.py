@@ -1,8 +1,10 @@
 from functools import lru_cache
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr, Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,6 +39,39 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr = Field(min_length=64)
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = Field(default=15, gt=0)
+
+    @model_validator(mode="after")
+    def validate_production_settings(self):
+        if self.environment != "production":
+            return self
+
+        if self.database_url is None:
+            raise ValueError("DATABASE_URL is required in production.")
+
+        if not self.public_app_url:
+            raise ValueError("PUBLIC_APP_URL is required in production.")
+
+        parsed = urlsplit(self.public_app_url)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise ValueError("PUBLIC_APP_URL must use HTTPS in production.")
+        hostname = parsed.hostname.lower().rstrip(".")
+        try:
+            is_loopback = ip_address(hostname).is_loopback
+        except ValueError:
+            is_loopback = False
+        if hostname == "localhost" or is_loopback:
+            raise ValueError("PUBLIC_APP_URL cannot point to localhost in production.")
+
+        mail_settings = [
+            self.mail_smtp_host,
+            self.mail_smtp_username,
+            self.mail_smtp_password,
+            self.mail_from_email,
+        ]
+        if any(mail_settings) and not all(mail_settings):
+            raise ValueError("SMTP configuration must be complete when enabled.")
+
+        return self
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

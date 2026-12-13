@@ -15,11 +15,13 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
     if (password !== confirmPassword) {
       setError("The passwords do not match.");
@@ -61,11 +63,8 @@ export default function RegisterPage() {
       });
       const loginResult = await loginResponse.json().catch(() => null);
       if (!loginResponse.ok) {
-        throw new Error(
-          typeof loginResult?.detail === "string"
-            ? `Your account was created, but automatic sign-in failed: ${loginResult.detail} Please sign in.`
-            : "Your account was created, but automatic sign-in failed. Please sign in."
-        );
+        setNotice("Your account was created successfully, but automatic sign-in is temporarily unavailable. Please try signing in later.");
+        return;
       }
 
       const login = loginResult as LoginResult;
@@ -136,6 +135,12 @@ export default function RegisterPage() {
               Confirm password
               <input required type="password" name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter your password again" style={fieldStyle} />
             </label>
+
+            {notice && (
+              <p role="status" style={{ marginTop: "16px", padding: "12px", background: "#edf8f5", border: "1px solid #b9ded2", color: "#245c4b", borderRadius: "4px", fontSize: "12px" }}>
+                {notice} <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800 }}>Go to sign in</a>
+              </p>
+            )}
 
             {error && (
               <p role="alert" style={{ marginTop: "16px", padding: "12px", background: "#fff1f0", border: "1px solid #f0ceca", color: "#963b32", borderRadius: "4px", fontSize: "12px" }}>

@@ -1,8 +1,10 @@
 """Import ORM models so SQLAlchemy registers all mapped tables."""
 from app.models.customer import Customer
+from app.models.auth_rate_limit import AuthRateLimit
 from app.models.guest_reservation_access import GuestReservationAccess
 from app.models.guest_review_access import GuestReviewAccess
 from app.models.location import Location
+from app.models.password_reset_token import PasswordResetToken
 from app.models.payment import Payment
 from app.models.payment_webhook_event import PaymentWebhookEvent
 from app.models.pricing_rule import PricingRule
@@ -15,7 +17,7 @@ from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.vehicle_photo import VehiclePhoto
 
-__all__ = [
-    "Customer", "GuestReservationAccess", "GuestReviewAccess", "Location", "Payment", "PaymentWebhookEvent", "PricingRule", "Refund", "Reservation",
+__all__ = ["AuthRateLimit",
+    "Customer", "GuestReservationAccess", "GuestReviewAccess", "Location", "PasswordResetToken", "Payment", "PaymentWebhookEvent", "PricingRule", "Refund", "Reservation",
     "ReservationPricingRule", "ReservationStatusHistory", "Review", "User", "Vehicle", "VehiclePhoto",
 ]

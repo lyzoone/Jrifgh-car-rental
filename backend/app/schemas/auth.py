@@ -42,3 +42,20 @@ class LoginResponse(BaseModel):
     user_id: UUID
     email: EmailStr
     role: Literal["Customer", "Admin"]
+
+
+class PasswordResetRequest(BaseModel):
+    """Validate a password-reset request."""
+
+    email: EmailStr
+
+    model_config = {"extra": "forbid"}
+
+
+class PasswordResetConfirm(BaseModel):
+    """Validate a password-reset token and new password."""
+
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=12, max_length=128)
+
+    model_config = {"extra": "forbid"}

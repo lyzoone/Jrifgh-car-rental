@@ -39,11 +39,23 @@ def get_current_user(
             detail="Invalid or expired authentication token.",
         )
 
+    token_version = payload.get("ver")
+
+    if type(token_version) is not int:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication token.",
+        )
+
     user = db.scalar(
         select(User).where(User.id == user_id)
     )
 
-    if user is None or not user.is_active:
+    if (
+        user is None
+        or not user.is_active
+        or token_version != user.token_version
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is unavailable.",
