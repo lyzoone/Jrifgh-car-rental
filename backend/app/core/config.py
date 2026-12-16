@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # Database configuration
     database_url: SecretStr | None = None
 
+    # Private S3 storage for vehicle and homepage hero images.
+    s3_bucket_name: str | None = None
+    aws_region: str = "eu-west-3"
+
     # JWT authentication configuration
     jwt_secret_key: SecretStr = Field(min_length=64)
     jwt_algorithm: Literal["HS256"] = "HS256"
