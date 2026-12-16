@@ -7,8 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import Reservation, Vehicle
+from app.models import HeroImage, Reservation, Vehicle
 from app.schemas.vehicle import VehicleRead
+from app.schemas.hero_image import HeroImageRead
+from app.services.image_storage import presigned_image_url
 
 
 router = APIRouter(
@@ -17,12 +19,48 @@ router = APIRouter(
 )
 
 
+def _vehicle_read(vehicle: Vehicle) -> VehicleRead:
+    result = VehicleRead.model_validate(vehicle)
+    photos = [
+        photo.model_copy(
+            update={
+                "image_url": presigned_image_url(photo.image_url)
+                if photo.image_url.startswith("s3://")
+                else photo.image_url
+            }
+        )
+        for photo in result.photos
+    ]
+    return result.model_copy(update={"photos": photos})
+
+
+@router.get("/hero-images", response_model=list[HeroImageRead])
+def list_active_hero_images(db: Session = Depends(get_db)):
+    """Return active homepage hero images with temporary private S3 URLs."""
+    images = db.scalars(
+        select(HeroImage)
+        .where(HeroImage.is_active.is_(True))
+        .order_by(HeroImage.display_order, HeroImage.created_at)
+    ).all()
+    return [
+        HeroImageRead(
+            id=item.id,
+            image_url=presigned_image_url(item.image_key),
+            alt_text=item.alt_text,
+            display_order=item.display_order,
+            is_active=item.is_active,
+            created_at=item.created_at,
+        )
+        for item in images
+    ]
+
+
 @router.get("/", response_model=list[VehicleRead])
 def list_vehicles(db: Session = Depends(get_db)):
     statement = select(Vehicle).order_by(Vehicle.name)
     vehicles = db.scalars(statement).all()
 
-    return vehicles
+    return [_vehicle_read(vehicle) for vehicle in vehicles]
 
 
 @router.get("/search", response_model=list[VehicleRead])
@@ -103,7 +141,7 @@ def search_available_vehicles(
         statement = statement.where(~confirmed_overlap)
 
     statement = statement.order_by(Vehicle.daily_rate, Vehicle.name)
-    return db.scalars(statement).all()
+    return [_vehicle_read(vehicle) for vehicle in db.scalars(statement).all()]
 
 
 @router.get("/{vehicle_id}", response_model=VehicleRead)
@@ -117,4 +155,4 @@ def get_vehicle(vehicle_id: UUID, db: Session = Depends(get_db)):
             detail="Vehicle not found",
         )
 
-    return vehicle
+    return _vehicle_read(vehicle)
