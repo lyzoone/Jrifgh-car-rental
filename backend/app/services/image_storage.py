@@ -61,6 +61,10 @@ def key_from_reference(value: str) -> str | None:
 def upload_image(key: str, content: bytes, content_type: str) -> None:
     if content_type not in ALLOWED_IMAGE_TYPES:
         raise ImageStorageError("Only JPEG, PNG, and WebP images are supported.")
+    if not content or len(content) > MAX_IMAGE_BYTES:
+        raise ImageStorageError("Images must be between 1 byte and 8 MB.")
+    if not (key.startswith("vehicles/") or key.startswith("hero/")) or ".." in key.split("/"):
+        raise ImageStorageError("The image storage path is not allowed.")
     try:
         _s3_client().put_object(
             Bucket=configured_bucket(),
