@@ -52,6 +52,21 @@ def _photo_read(photo: VehiclePhoto) -> VehiclePhotoRead:
     return result
 
 
+def _vehicle_read(vehicle: Vehicle) -> VehicleRead:
+    result = VehicleRead.model_validate(vehicle)
+    photos = [
+        photo.model_copy(
+            update={
+                "image_url": presigned_image_url(photo.image_url)
+                if photo.image_url.startswith("s3://")
+                else photo.image_url
+            }
+        )
+        for photo in result.photos
+    ]
+    return result.model_copy(update={"photos": photos})
+
+
 def _validate_image_upload(content_type: str | None, content: bytes) -> str:
     if content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=415, detail="Upload a JPEG, PNG, or WebP image.")
@@ -824,7 +839,7 @@ def get_all_vehicles(
     """Return all vehicles in the rental fleet, ordered by name."""
 
     statement = select(Vehicle).order_by(Vehicle.name)
-    return db.scalars(statement).all()
+    return [_vehicle_read(vehicle) for vehicle in db.scalars(statement).all()]
 
 
 @router.get(
@@ -845,7 +860,7 @@ def get_vehicle_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vehicle not found.",
         )
-    return vehicle
+    return _vehicle_read(vehicle)
 
 
 @router.post(
@@ -873,7 +888,7 @@ def create_vehicle(
         )
 
     db.refresh(vehicle)
-    return vehicle
+    return _vehicle_read(vehicle)
 
 
 @router.patch(
@@ -919,7 +934,7 @@ def update_vehicle(
             )
 
     if not updates:
-        return vehicle
+        return _vehicle_read(vehicle)
 
     merged_values = {
         "name": vehicle.name,
@@ -959,7 +974,7 @@ def update_vehicle(
         )
 
     db.refresh(vehicle)
-    return vehicle
+    return _vehicle_read(vehicle)
 
 
 @router.get(
