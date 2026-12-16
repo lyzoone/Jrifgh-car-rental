@@ -191,6 +191,28 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
     }
   }
 
+  async function updateDisplayOrder(photoId: string, value: string) {
+    const nextOrder = Number(value);
+    if (!Number.isInteger(nextOrder) || nextOrder < 0) {
+      setError("Display order must be a whole number of zero or greater.");
+      return;
+    }
+    const current = photos.find((photo) => photo.id === photoId);
+    if (!current || current.display_order === nextOrder) return;
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photoId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ display_order: nextOrder }),
+      });
+      setNotice("Photo order updated.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update photo order.");
+    }
+  }
+
   async function setPrimary(photoId: string) {
     setError("");
     setNotice("");
@@ -250,7 +272,10 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
                   {photo.alt_text || "Vehicle photo"}
                   {photo.is_primary ? " · PRIMARY" : ""}
                 </p>
-                <p style={{ margin: "0 0 7px", color: "#879197", fontSize: "9px" }}>Display order: {photo.display_order}</p>
+                <label style={{ display: "flex", alignItems: "center", gap: "7px", marginBottom: "7px", color: "#879197", fontSize: "9px" }}>
+                  DISPLAY ORDER
+                  <input type="number" min="0" step="1" defaultValue={photo.display_order} onBlur={(event) => void updateDisplayOrder(photo.id, event.target.value)} style={{ ...fieldStyle, width: "76px", padding: "5px 7px" }} />
+                </label>
                 <a
                   href={photo.image_url}
                   target="_blank"
