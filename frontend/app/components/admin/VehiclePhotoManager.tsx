@@ -46,7 +46,7 @@ async function apiRequest(path: string, init?: RequestInit) {
     ...init,
     credentials: "same-origin",
     headers: {
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },
   });
@@ -70,6 +70,9 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
   const [altText, setAltText] = useState("");
   const [displayOrder, setDisplayOrder] = useState("0");
   const [makePrimary, setMakePrimary] = useState(false);
+  const [uploadAltText, setUploadAltText] = useState("");
+  const [uploadDisplayOrder, setUploadDisplayOrder] = useState("0");
+  const [uploadPrimary, setUploadPrimary] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -121,6 +124,68 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       await loadPhotos();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add photo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function uploadPhoto(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fileInput = event.currentTarget.elements.namedItem("upload-file") as HTMLInputElement | null;
+    const file = fileInput?.files?.[0];
+    if (!file) {
+      setError("Choose an image file first.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("file", file);
+    form.append("alt_text", uploadAltText.trim());
+    form.append("display_order", uploadDisplayOrder);
+    form.append("is_primary", String(uploadPrimary));
+    try {
+      await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
+        method: "POST",
+        body: form,
+      });
+      if (fileInput) fileInput.value = "";
+      setUploadAltText("");
+      setUploadDisplayOrder("0");
+      setUploadPrimary(false);
+      setNotice("Image uploaded to private storage.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload photo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function replacePhoto(photo: VehiclePhoto, file: File) {
+    if (!window.confirm("Upload this image and replace the selected photo?")) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("file", file);
+    form.append("alt_text", photo.alt_text || "");
+    form.append("display_order", String(photo.display_order));
+    form.append("is_primary", String(photo.is_primary));
+    try {
+      await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
+        method: "POST",
+        body: form,
+      });
+      await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photo.id)}`, {
+        method: "DELETE",
+      });
+      setNotice("Photo replaced.");
+      await loadPhotos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not replace photo.");
+      await loadPhotos();
     } finally {
       setSaving(false);
     }
@@ -195,6 +260,21 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
                   {photo.image_url}
                 </a>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+                  <label style={{ ...actionStyle, display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                    REPLACE
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={saving}
+                      aria-label={`Replace ${photo.alt_text || "vehicle"} photo`}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void replacePhoto(photo, file);
+                        event.currentTarget.value = "";
+                      }}
+                      style={{ display: "none" }}
+                    />
+                  </label>
                   {!photo.is_primary && <button type="button" onClick={() => void setPrimary(photo.id)} style={actionStyle}>MAKE PRIMARY</button>}
                   <button type="button" onClick={() => void deletePhoto(photo.id)} style={{ ...actionStyle, color: "#a52b2b" }}>DELETE</button>
                 </div>
@@ -203,6 +283,29 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
           ))}
         </div>
       )}
+
+      <form onSubmit={uploadPhoto} style={{ display: "grid", gap: "10px", borderTop: "1px solid #e8edef", paddingTop: "17px", marginBottom: "18px" }}>
+        <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Upload image to private S3</h3>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          IMAGE FILE (JPEG, PNG, WEBP — MAX 8 MB)
+          <input name="upload-file" required type="file" accept="image/jpeg,image/png,image/webp" style={fieldStyle} />
+        </label>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          ALT TEXT
+          <input maxLength={255} value={uploadAltText} onChange={(event) => setUploadAltText(event.target.value)} placeholder="Front view of the vehicle" style={fieldStyle} />
+        </label>
+        <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
+          DISPLAY ORDER
+          <input required type="number" min="0" step="1" value={uploadDisplayOrder} onChange={(event) => setUploadDisplayOrder(event.target.value)} style={fieldStyle} />
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#34454d", fontSize: "11px" }}>
+          <input type="checkbox" checked={uploadPrimary} onChange={(event) => setUploadPrimary(event.target.checked)} />
+          Set uploaded image as primary
+        </label>
+        <button type="submit" disabled={saving} style={{ ...actionStyle, border: 0, background: "#087c8b", color: "#fff", padding: "12px", opacity: saving ? 0.65 : 1 }}>
+          {saving ? "UPLOADING…" : "UPLOAD PHOTO"}
+        </button>
+      </form>
 
       <form onSubmit={addPhoto} style={{ display: "grid", gap: "10px", borderTop: "1px solid #e8edef", paddingTop: "17px" }}>
         <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Add a photo</h3>
