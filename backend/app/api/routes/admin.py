@@ -3,7 +3,7 @@ import hashlib
 import secrets
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +13,7 @@ from app.api.deps import require_role
 from app.db.session import get_db
 from app.core.config import get_settings
 from app.services.email import send_guest_review_invitation_email
-from app.models import Customer, GuestReviewAccess, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
+from app.models import Customer, GuestReviewAccess, HeroImage, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.admin import AdminCustomerRead
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
@@ -27,12 +27,44 @@ from app.schemas.pricing_rule import (
 from app.schemas.reservation import ReservationRead, ReservationStatusHistoryRead, ReservationStatusUpdate
 from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
 from app.schemas.vehicle_photo import VehiclePhotoCreate, VehiclePhotoRead, VehiclePhotoUpdate
+from app.schemas.hero_image import HeroImageRead, HeroImageUpdate
+from app.services.image_storage import (
+    ALLOWED_IMAGE_TYPES,
+    MAX_IMAGE_BYTES,
+    ImageStorageError,
+    delete_image,
+    make_s3_reference,
+    presigned_image_url,
+    upload_image,
+)
 
 
 router = APIRouter(
     prefix="/admin",
     tags=["Admin"],
 )
+
+
+def _photo_read(photo: VehiclePhoto) -> VehiclePhotoRead:
+    result = VehiclePhotoRead.model_validate(photo)
+    if photo.image_url.startswith("s3://"):
+        result = result.model_copy(update={"image_url": presigned_image_url(photo.image_url)})
+    return result
+
+
+def _validate_image_upload(content_type: str | None, content: bytes) -> str:
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=415, detail="Upload a JPEG, PNG, or WebP image.")
+    if not content or len(content) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be between 1 byte and 8 MB.")
+    signatures = {
+        "image/jpeg": content.startswith(b"\\xff\\xd8\\xff"),
+        "image/png": content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
+    }
+    if not signatures.get(content_type, False):
+        raise HTTPException(status_code=415, detail="The uploaded file does not match its image type.")
+    return ALLOWED_IMAGE_TYPES[content_type]
 
 
 
@@ -950,7 +982,7 @@ def get_vehicle_photos(
         .where(VehiclePhoto.vehicle_id == vehicle_id)
         .order_by(VehiclePhoto.display_order, VehiclePhoto.created_at)
     )
-    return db.scalars(statement).all()
+    return [_photo_read(photo) for photo in db.scalars(statement).all()]
 
 
 @router.post(
@@ -996,6 +1028,63 @@ def create_vehicle_photo(
         raise HTTPException(status_code=409, detail="Vehicle photo could not be created.")
     db.refresh(photo)
     return photo
+
+
+
+@router.post(
+    "/vehicles/{vehicle_id}/photos/upload",
+    response_model=VehiclePhotoRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_vehicle_photo(
+    vehicle_id: uuid.UUID,
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    display_order: int = Form(default=0, ge=0),
+    is_primary: bool = Form(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Upload a vehicle photo to private S3 storage."""
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    extension = _validate_image_upload(file.content_type, content)
+    key = f"vehicles/{vehicle_id}/{uuid.uuid4().hex}{extension}"
+    reference = make_s3_reference(key)
+    try:
+        upload_image(key, content, file.content_type)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    if is_primary:
+        for existing in db.scalars(
+            select(VehiclePhoto).where(
+                VehiclePhoto.vehicle_id == vehicle_id,
+                VehiclePhoto.is_primary.is_(True),
+            )
+        ).all():
+            existing.is_primary = False
+
+    photo = VehiclePhoto(
+        vehicle_id=vehicle_id,
+        image_url=reference,
+        alt_text=alt_text,
+        display_order=display_order,
+        is_primary=is_primary,
+    )
+    db.add(photo)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            delete_image(reference)
+        except ImageStorageError:
+            pass
+        raise
+    db.refresh(photo)
+    return _photo_read(photo)
 
 
 @router.patch(
@@ -1047,7 +1136,7 @@ def update_vehicle_photo(
         db.rollback()
         raise HTTPException(status_code=409, detail="Vehicle photo update could not be completed.")
     db.refresh(photo)
-    return photo
+    return _photo_read(photo)
 
 
 @router.delete(
@@ -1065,9 +1154,132 @@ def delete_vehicle_photo(
     if photo is None:
         raise HTTPException(status_code=404, detail="Vehicle photo not found.")
 
+    image_reference = photo.image_url
     db.delete(photo)
     db.commit()
+    if image_reference.startswith("s3://"):
+        try:
+            delete_image(image_reference)
+        except ImageStorageError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"message": "Vehicle photo deleted."}
+
+
+@router.get(
+    "/hero-images",
+    response_model=list[HeroImageRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_hero_images(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    images = db.scalars(select(HeroImage).order_by(HeroImage.display_order, HeroImage.created_at)).all()
+    return [
+        HeroImageRead(
+            id=item.id,
+            image_url=presigned_image_url(item.image_key),
+            alt_text=item.alt_text,
+            display_order=item.display_order,
+            is_active=item.is_active,
+            created_at=item.created_at,
+        )
+        for item in images
+    ]
+
+
+@router.post(
+    "/hero-images/upload",
+    response_model=HeroImageRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_hero_image(
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    display_order: int = Form(default=0, ge=0),
+    is_active: bool = Form(default=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    extension = _validate_image_upload(file.content_type, content)
+    key = f"hero/{uuid.uuid4().hex}{extension}"
+    reference = make_s3_reference(key)
+    try:
+        upload_image(key, content, file.content_type)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    item = HeroImage(image_key=reference, alt_text=alt_text, display_order=display_order, is_active=is_active)
+    db.add(item)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            delete_image(reference)
+        except ImageStorageError:
+            pass
+        raise
+    db.refresh(item)
+    return HeroImageRead(
+        id=item.id,
+        image_url=presigned_image_url(item.image_key),
+        alt_text=item.alt_text,
+        display_order=item.display_order,
+        is_active=item.is_active,
+        created_at=item.created_at,
+    )
+
+
+@router.patch(
+    "/hero-images/{image_id}",
+    response_model=HeroImageRead,
+    status_code=status.HTTP_200_OK,
+)
+def update_hero_image(
+    image_id: uuid.UUID,
+    data: HeroImageUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    item = db.get(HeroImage, image_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Hero image not found.")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(item, field, value)
+    db.commit()
+    db.refresh(item)
+    return HeroImageRead(
+        id=item.id,
+        image_url=presigned_image_url(item.image_key),
+        alt_text=item.alt_text,
+        display_order=item.display_order,
+        is_active=item.is_active,
+        created_at=item.created_at,
+    )
+
+
+@router.delete(
+    "/hero-images/{image_id}",
+    status_code=status.HTTP_200_OK,
+)
+def delete_hero_image(
+    image_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    item = db.get(HeroImage, image_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Hero image not found.")
+    reference = item.image_key
+    db.delete(item)
+    db.commit()
+    try:
+        delete_image(reference)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"message": "Hero image deleted."}
 
 
 @router.post(
