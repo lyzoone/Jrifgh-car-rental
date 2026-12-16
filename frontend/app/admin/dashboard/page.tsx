@@ -34,6 +34,7 @@ const sections = [
   { number: "04", title: "Payments", description: "Track payment records, pending amounts, and refunds.", href: "/admin/payments" },
   { number: "05", title: "Pricing", description: "Manage daily rates and rental pricing rules.", href: "/admin/pricing" },
   { number: "06", title: "Locations", description: "Manage office, airport, and vehicle handover locations.", href: "/admin/locations" },
+  { number: "07", title: "Hero Images", description: "Upload, replace, reorder, and control homepage hero images.", href: "/admin/hero-images" },
 ];
 
 const numberLabel = (value: number) => new Intl.NumberFormat().format(value);
