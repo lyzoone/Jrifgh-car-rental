@@ -39,7 +39,29 @@ async function getApprovedReviews(): Promise<PublicReview[]> {
   }
 }
 
-export default function Home() {
+type HeroImage = {
+  image_url: string;
+  alt_text: string | null;
+  display_order: number;
+};
+
+async function getHomepageHeroImage(): Promise<HeroImage | null> {
+  const configuredUrl = process.env.JRIFGH_API_URL || "http://127.0.0.1:8000";
+  const apiBaseUrl = configuredUrl.endsWith("/") ? configuredUrl.slice(0, -1) : configuredUrl;
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/vehicles/hero-images`, {
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const images: HeroImage[] = await response.json();
+    return images.sort((a, b) => a.display_order - b.display_order)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function Home() {
+  const heroImage = await getHomepageHeroImage();
 
   return (
     <main>
@@ -52,7 +74,7 @@ export default function Home() {
           <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
         </div>
         <div className="hero-visual">
-          <div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="Illustrative Dacia Duster on a Moroccan coastal road" /></div>
+          <div className="hero-car-panel"><img src={heroImage?.image_url ?? "/vehicles/dacia-duster-morocco.jpg"} alt={heroImage?.alt_text || "JRIFGH vehicle ready for a journey through Morocco"} /></div>
           <span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span>
         </div>
       </section>
