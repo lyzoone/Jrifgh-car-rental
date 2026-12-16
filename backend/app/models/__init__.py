@@ -16,8 +16,9 @@ from app.models.reservation_status_history import ReservationStatusHistory
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.vehicle_photo import VehiclePhoto
+from app.models.hero_image import HeroImage
 
 __all__ = ["AuthRateLimit",
     "Customer", "GuestReservationAccess", "GuestReviewAccess", "Location", "PasswordResetToken", "Payment", "PaymentWebhookEvent", "PricingRule", "Refund", "Reservation",
-    "ReservationPricingRule", "ReservationStatusHistory", "Review", "User", "Vehicle", "VehiclePhoto",
+    "ReservationPricingRule", "ReservationStatusHistory", "Review", "User", "Vehicle", "VehiclePhoto", "HeroImage",
 ]
