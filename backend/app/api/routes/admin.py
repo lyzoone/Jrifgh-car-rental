@@ -1125,7 +1125,7 @@ def update_vehicle_photo(
             raise HTTPException(status_code=422, detail=f"{field} cannot be null.")
 
     if not updates:
-        return photo
+        return _photo_read(photo)
 
     if updates.get("is_primary") is True:
         other_photos = db.scalars(
