@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import VehicleImage from "../components/VehicleImage";
-import { getPrimaryVehiclePhoto, getVehicleFallbackImages, getVehicles, type Vehicle } from "../../lib/vehicles";
+import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../../lib/vehicles";
 
 export default function OurFleetPage() {
   return (
@@ -53,7 +53,9 @@ async function FleetVehicles() {
   return (
     <div className="car-grid">
       {vehicles.map((vehicle) => {
-        const primaryPhoto = getPrimaryVehiclePhoto(vehicle);
+        const primaryPhoto =
+          vehicle.photos?.find((photo) => photo.is_primary) ??
+          vehicle.photos?.[0];
         const fallbackPhoto = getVehicleFallbackImages(vehicle)[0];
 
         return (
