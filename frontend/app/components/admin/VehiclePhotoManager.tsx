@@ -41,14 +41,10 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-// Keep photo API calls on the frontend origin; Next.js rewrites /api/v1/* to the backend so the admin cookie stays first-party, including in iOS Safari.
+// Keep every request on the first-party frontend origin. The Next.js API
+// route forwards cookies and multipart bodies directly to the backend.
 const API_BASE_URL = "";
-// Send binary uploads straight to the API origin. Amplify's CloudFront edge
-// is returning 403 for multipart POST bodies; the API already supports the
-// shared .jrifghcar.com admin cookie and production CORS.
-const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"
-  ? "https://api.jrifghcar.com"
-  : "";
+const API_UPLOAD_BASE_URL = "";
 
 async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
   const response = await fetch(`${baseUrl}${path}`, {
