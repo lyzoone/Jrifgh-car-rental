@@ -146,7 +146,7 @@ export default function HeroImageManager() {
     form.append("display_order", String(image.display_order));
     form.append("is_active", String(image.is_active));
     try {
-      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form });
+      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form }, API_UPLOAD_BASE_URL);
       await apiRequest(`/api/v1/admin/hero-images/${encodeURIComponent(image.id)}`, { method: "DELETE" });
       setNotice("Homepage image replaced.");
       await loadImages();
