@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import HeroImageManager from "@/app/components/admin/HeroImageManager";
 
 type Revenue = { currency: string; amount: string | number };
 type RecentReservation = {
@@ -35,7 +34,6 @@ const sections = [
   { number: "04", title: "Payments", description: "Track payment records, pending amounts, and refunds.", href: "/admin/payments" },
   { number: "05", title: "Pricing", description: "Manage daily rates and rental pricing rules.", href: "/admin/pricing" },
   { number: "06", title: "Locations", description: "Manage office, airport, and vehicle handover locations.", href: "/admin/locations" },
-  { number: "07", title: "Hero Images", description: "Upload, replace, reorder, and control homepage hero images.", href: "/admin/hero-images" },
 ];
 
 const numberLabel = (value: number) => new Intl.NumberFormat().format(value);
@@ -192,7 +190,6 @@ export default function AdminDashboardPage() {
             ))}
           </div>
         </section>
-        <HeroImageManager />
 
         <p style={{ margin: "25px 0 0", color: "#718087", fontSize: "10px", lineHeight: 1.7 }}>Revenue is shown by currency and is calculated from recorded successful or partial payments, minus successful refunds. Pending sandbox payments are not counted as collected revenue.</p>
       </div>
