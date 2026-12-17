@@ -8,6 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import get_settings
@@ -29,7 +30,11 @@ class ImageStorageError(RuntimeError):
 @lru_cache
 def _s3_client():
     settings = get_settings()
-    return boto3.client("s3", region_name=settings.s3_region)
+    return boto3.client(
+        "s3",
+        region_name=settings.s3_region,
+        config=Config(signature_version="s3v4"),
+    )
 
 
 def configured_bucket() -> str:
