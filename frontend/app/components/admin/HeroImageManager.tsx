@@ -33,7 +33,19 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-// Use the first-party frontend proxy for reads and metadata changes so the\n// browser sends its JRIFGH session cookie consistently. Binary uploads go\n// directly to the API because Amplify CloudFront rejects multipart POSTs.\nconst API_BASE_URL = "";\nconst API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"\n  ? "https://api.jrifghcar.com"\n  : "";\n\nasync function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {\n  const response = await fetch(`${baseUrl}${path}`, {
+// Use the first-party frontend proxy for reads and metadata changes so the
+// browser sends its JRIFGH session cookie consistently. Binary uploads go
+// directly to the API because Amplify CloudFront rejects multipart POSTs.
+const API_BASE_URL = "";
+const API_UPLOAD_BASE_URL =
+  process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+
+async function apiRequest(
+  path: string,
+  init?: RequestInit,
+  baseUrl = API_BASE_URL,
+) {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     credentials: "include",
     headers: {
