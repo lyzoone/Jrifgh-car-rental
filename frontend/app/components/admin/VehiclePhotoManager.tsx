@@ -41,14 +41,10 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-// Keep normal admin API requests on the first-party frontend origin.
+// Keep every admin API request, including multipart uploads, on the
+// first-party frontend origin. The Next.js proxy forwards the HttpOnly session
+// cookie to the API, avoiding browser cross-origin cookie delivery differences.
 const API_BASE_URL = "";
-// Send multipart files directly to the API. Amplify's CloudFront edge rejects
-// these upload POSTs before the Next.js proxy can forward them. The API accepts
-// the shared .jrifghcar.com admin cookie and has production CORS enabled.
-const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"
-  ? "https://api.jrifghcar.com"
-  : "";
 
 async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -178,7 +174,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
         method: "POST",
         body: form,
-      }, API_UPLOAD_BASE_URL);
+      });
       if (fileInput) fileInput.value = "";
       setUploadAltText("");
       setUploadDisplayOrder("0");
@@ -206,7 +202,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
         method: "POST",
         body: form,
-      }, API_UPLOAD_BASE_URL);
+      });
       await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photo.id)}`, {
         method: "DELETE",
       });
