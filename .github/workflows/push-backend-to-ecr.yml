@@ -1,5 +1,4 @@
-
-name: Build and Push JRIFGH Backend to ECR
+name: Build, Push, and Deploy JRIFGH Backend
 
 on:
   push:
@@ -15,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-push:
-    name: Build and Push Backend Image
+  build-and-deploy:
+    name: Build, Push, and Deploy Backend
     runs-on: ubuntu-latest
 
     steps:
@@ -39,5 +38,59 @@ jobs:
           REPOSITORY: jrifgh-backend
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker build -t $REGISTRY/$REPOSITORY:$IMAGE_TAG ./backend
-          docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+          docker build -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" ./backend
+          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+          echo "IMAGE_URI=$REGISTRY/$REPOSITORY:$IMAGE_TAG" >> "$GITHUB_ENV"
+
+      - name: Download current ECS task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition jrifgh-backend-task \
+            --query taskDefinition \
+            --output json > task-definition.json
+
+      - name: Set new image in task definition
+        env:
+          IMAGE_URI: ${{ env.IMAGE_URI }}
+        run: |
+          jq --arg IMAGE "$IMAGE_URI" '
+            del(
+              .taskDefinitionArn,
+              .revision,
+              .status,
+              .requiresAttributes,
+              .compatibilities,
+              .registeredAt,
+              .registeredBy,
+              .deregisteredAt
+            )
+            | .containerDefinitions |= map(
+                if .name == "jrifgh-backend"
+                then .image = $IMAGE
+                else .
+                end
+              )
+          ' task-definition.json > task-definition-updated.json
+
+      - name: Register new task definition
+        id: register-task
+        run: |
+          TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://task-definition-updated.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+          echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to ECS service
+        run: |
+          aws ecs update-service \
+            --cluster jrifgh-production \
+            --service jrifgh-backend-service \
+            --task-definition "${{ steps.register-task.outputs.TASK_DEF_ARN }}" \
+            --force-new-deployment
+
+      - name: Wait for ECS deployment to finish
+        run: |
+          aws ecs wait services-stable \
+            --cluster jrifgh-production \
+            --services jrifgh-backend-service
