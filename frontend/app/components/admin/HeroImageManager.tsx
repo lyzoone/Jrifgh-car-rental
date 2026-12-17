@@ -33,10 +33,12 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
+const API_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+
 async function apiRequest(path: string, init?: RequestInit) {
-  const response = await fetch(path, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    credentials: "same-origin",
+    credentials: "include",
     headers: {
       ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,

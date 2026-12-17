@@ -12,7 +12,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.jrifghcar.com",
   "media-src 'self' blob: https:",
   "frame-src 'self'",
   "worker-src 'self' blob:",
