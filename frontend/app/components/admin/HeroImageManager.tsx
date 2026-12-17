@@ -33,10 +33,14 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-// Keep every request on the first-party frontend origin. The Next.js API
-// route forwards cookies and multipart bodies directly to the backend.
+// Keep normal admin API requests on the first-party frontend origin.
 const API_BASE_URL = "";
-const API_UPLOAD_BASE_URL = "";
+// Send multipart files directly to the API. Amplify's CloudFront edge rejects
+// these upload POSTs before the Next.js proxy can forward them. The API accepts
+// the shared .jrifghcar.com admin cookie and has production CORS enabled.
+const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"
+  ? "https://api.jrifghcar.com"
+  : "";
 
 async function apiRequest(
   path: string,
