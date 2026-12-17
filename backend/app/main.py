@@ -75,14 +75,6 @@ app = FastAPI(
     openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts())
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=sorted(_trusted_origins()),
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
-    expose_headers=["server", "via", "x-cache", "content-type", "x-amzn-errortype", "x-amz-cf-id", "x-amzn-requestid"],
-)
 
 
 def _request_origin(value: str | None) -> str | None:
@@ -181,4 +173,30 @@ app.include_router(
 app.include_router(
     admin_reviews_router,
     prefix="/api/v1",
+)
+
+# Keep CORS as the outermost ASGI middleware so browser preflight OPTIONS
+# requests are answered before routing, trusted-host checks, or CSRF handling.
+_CORS_ORIGINS = sorted(
+    _trusted_origins()
+    | (
+        {
+            "https://jrifghcar.com",
+            "https://www.jrifghcar.com",
+            "https://jrifgh-car-rental.amplify.app",
+        }
+        if settings.environment == "production"
+        else set()
+    )
+)
+app = CORSMiddleware(
+    app=app,
+    allow_origins=_CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+    expose_headers=[
+        "server", "via", "x-cache", "content-type",
+        "x-amzn-errortype", "x-amz-cf-id", "x-amzn-requestid",
+    ],
 )
