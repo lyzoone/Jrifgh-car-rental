@@ -43,9 +43,15 @@ const actionStyle = {
 
 // Keep photo API calls on the frontend origin; Next.js rewrites /api/v1/* to the backend so the admin cookie stays first-party, including in iOS Safari.
 const API_BASE_URL = "";
+// Send binary uploads straight to the API origin. Amplify's CloudFront edge
+// is returning 403 for multipart POST bodies; the API already supports the
+// shared .jrifghcar.com admin cookie and production CORS.
+const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"
+  ? "https://api.jrifghcar.com"
+  : "";
 
-async function apiRequest(path: string, init?: RequestInit) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     credentials: "include",
     headers: {
@@ -172,7 +178,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
         method: "POST",
         body: form,
-      });
+      }, API_UPLOAD_BASE_URL);
       if (fileInput) fileInput.value = "";
       setUploadAltText("");
       setUploadDisplayOrder("0");
@@ -200,7 +206,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
         method: "POST",
         body: form,
-      });
+      }, API_UPLOAD_BASE_URL);
       await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photo.id)}`, {
         method: "DELETE",
       });
