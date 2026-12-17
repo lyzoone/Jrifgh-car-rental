@@ -162,49 +162,87 @@ export default function AdminVehiclesPage() {
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     setError("");
-    setNotice(`Uploading ${file.name}...`);
+    setNotice(`Preparing upload for ${file.name}...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("alt_text", vehicle.name);
-      body.append("display_order", "0");
-      body.append("is_primary", "true");
+      const contentType = file.type.toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+        throw new Error("Please choose a JPEG, PNG, or WebP image.");
+      }
+      if (file.size < 1 || file.size > 8 * 1024 * 1024) {
+        throw new Error("The image must be smaller than 8 MB.");
+      }
 
-      // Use the same-origin API proxy as the working vehicle-list request.
-      // It forwards the authenticated website session cookie to the backend.
-      const response = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+      // Ask the authenticated API for a short-lived S3 URL. The image bytes
+      // go directly to S3, avoiding the Amplify/CloudFront request-body limit.
+      const uploadRequest = new FormData();
+      uploadRequest.append("content_type", contentType);
+      uploadRequest.append("file_size", String(file.size));
+
+      const urlResponse = await fetch(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
         {
           method: "POST",
           credentials: "same-origin",
-          body,
+          body: uploadRequest,
+          cache: "no-store",
         },
       );
+      const urlResult = await urlResponse.json().catch(() => null);
+      if (!urlResponse.ok) {
+        throw new Error(
+          typeof urlResult?.detail === "string"
+            ? urlResult.detail
+            : `Could not prepare image upload (HTTP ${urlResponse.status}).`,
+        );
+      }
+      if (
+        typeof urlResult?.upload_url !== "string" ||
+        typeof urlResult?.key !== "string"
+      ) {
+        throw new Error("The server returned an invalid S3 upload response.");
+      }
 
-      if (!response.ok) {
-        const responseBody = await response.text().catch(() => "");
-        let detail = "";
-        try {
-          const result = responseBody ? JSON.parse(responseBody) : null;
-          detail =
-            typeof result?.detail === "string"
-              ? result.detail
-              : responseBody;
-        } catch {
-          detail = responseBody;
-        }
-        const diagnostic = [
-          `Photo upload failed (HTTP ${response.status}).`,
-          detail.trim().slice(0, 500),
-          `Server: ${response.headers.get("server") || "unknown"}`,
-          `Content-Type: ${response.headers.get("content-type") || "unknown"}`,
-          response.headers.get("x-cache")
-            ? `Cache: ${response.headers.get("x-cache")}`
-            : "",
-        ].filter(Boolean).join(" ");
-        throw new Error(diagnostic);
+      setNotice(`Uploading ${file.name} directly to secure storage...`);
+      const s3Response = await fetch(urlResult.upload_url, {
+        method: "PUT",
+        headers: {
+          "Content-Type": contentType,
+          "x-amz-server-side-encryption": "AES256",
+        },
+        body: file,
+      });
+      if (!s3Response.ok) {
+        throw new Error(
+          `Secure storage rejected the image (HTTP ${s3Response.status}). Check the S3 upload region and bucket CORS settings.`,
+        );
+      }
+
+      setNotice("Image uploaded. Saving it to the vehicle...");
+      const finalizeRequest = new FormData();
+      finalizeRequest.append("key", urlResult.key);
+      finalizeRequest.append("content_type", contentType);
+      finalizeRequest.append("alt_text", vehicle.name);
+      finalizeRequest.append("display_order", "0");
+      finalizeRequest.append("is_primary", "true");
+
+      const finalizeResponse = await fetch(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/finalize-upload`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          body: finalizeRequest,
+          cache: "no-store",
+        },
+      );
+      const finalizeResult = await finalizeResponse.json().catch(() => null);
+      if (!finalizeResponse.ok) {
+        throw new Error(
+          typeof finalizeResult?.detail === "string"
+            ? finalizeResult.detail
+            : `The image uploaded, but could not be attached to the vehicle (HTTP ${finalizeResponse.status}).`,
+        );
       }
 
       setNotice(`Photo for ${vehicle.name} uploaded and saved successfully.`);
