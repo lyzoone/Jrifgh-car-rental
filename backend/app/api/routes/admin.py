@@ -979,6 +979,48 @@ def update_vehicle(
     return _vehicle_read(vehicle)
 
 
+@router.delete(
+    "/vehicles/{vehicle_id}",
+    status_code=status.HTTP_200_OK,
+)
+def delete_vehicle(
+    vehicle_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Delete a vehicle only when it has no reservation history."""
+
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vehicle not found.",
+        )
+
+    reservation_count = db.scalar(
+        select(func.count())
+        .select_from(Reservation)
+        .where(Reservation.vehicle_id == vehicle_id)
+    ) or 0
+    if reservation_count:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This vehicle has reservation history and cannot be deleted. Change its availability to Maintenance instead.",
+        )
+
+    db.delete(vehicle)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This vehicle is linked to other records and cannot be deleted.",
+        )
+
+    return {"message": "Vehicle deleted successfully."}
+
+
 @router.get(
     "/vehicles/{vehicle_id}/photos",
     response_model=list[VehiclePhotoRead],
