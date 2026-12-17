@@ -65,9 +65,19 @@ async function apiRequest(path: string, init?: RequestInit) {
       detail = responseText;
     }
     const diagnostic = detail.trim().replace(/\\s+/g, " ").slice(0, 500);
+    const responseHeaders = [
+      ["server", response.headers.get("server")],
+      ["via", response.headers.get("via")],
+      ["x-cache", response.headers.get("x-cache")],
+      ["content-type", response.headers.get("content-type")],
+      ["x-amzn-errortype", response.headers.get("x-amzn-errortype")],
+      ["x-amz-cf-id", response.headers.get("x-amz-cf-id")],
+      ["x-amzn-requestid", response.headers.get("x-amzn-requestid")],
+    ].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join("; ");
+    const context = responseHeaders ? ` [${responseHeaders}]` : "";
     throw new Error(diagnostic
-      ? `Upload request failed (HTTP ${response.status}): ${diagnostic}`
-      : `Upload request failed (HTTP ${response.status}); the server returned no error details.`);
+      ? `Upload request failed (HTTP ${response.status}): ${diagnostic}${context}`
+      : `Upload request failed (HTTP ${response.status}); no response body.${context || " No identifying response headers."}`);
   }
 
   if (response.status === 204) return null;
