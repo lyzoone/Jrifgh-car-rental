@@ -21,7 +21,10 @@ settings = get_settings()
 
 
 def _public_domain_root() -> str | None:
-    """Return the shared registrable hostname for the website/API domain pair."""
+    """Return the shared production domain for the JRIFGH website and API."""
+    if settings.environment == "production":
+        return "jrifghcar.com"
+
     hostname = urlsplit(settings.public_app_url or "").hostname
     if not hostname:
         return None
