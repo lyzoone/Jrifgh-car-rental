@@ -4,7 +4,6 @@
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
-import VehiclePhotoManager from "@/app/components/admin/VehiclePhotoManager";
 
 type Vehicle = {
   id: string;
@@ -260,7 +259,6 @@ function AdminVehicleDetailsContent() {
               </section>
 
               <aside style={{ display: "grid", gap: "16px" }}>
-                <VehiclePhotoManager vehicleId={id} />
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px" }}>
                   <h2 style={{ margin: "0 0 12px", color: "#23323a", fontSize: "16px" }}>Vehicle management</h2>
                   <p style={{ margin: 0, color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Use Edit Vehicle to update the saved details, daily rate, or availability. Changes are saved to the existing vehicle record.</p>
