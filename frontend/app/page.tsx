@@ -60,9 +60,18 @@ async function getHomepageHeroImage(): Promise<HeroImage | null> {
   }
 }
 
-export default async function Home() {
+async function HomepageHeroVisual() {
   const heroImage = await getHomepageHeroImage();
 
+  return (
+    <div className="hero-visual">
+      <div className="hero-car-panel"><img src={heroImage?.image_url ?? "/vehicles/dacia-duster-morocco.jpg"} alt={heroImage?.alt_text || "JRIFGH vehicle ready for a journey through Morocco"} /></div>
+      <span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span>
+    </div>
+  );
+}
+
+export default function Home() {
   return (
     <main>
       <section className="hero">
@@ -73,10 +82,9 @@ export default async function Home() {
           <p>Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.</p>
           <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
         </div>
-        <div className="hero-visual">
-          <div className="hero-car-panel"><img src={heroImage?.image_url ?? "/vehicles/dacia-duster-morocco.jpg"} alt={heroImage?.alt_text || "JRIFGH vehicle ready for a journey through Morocco"} /></div>
-          <span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span>
-        </div>
+        <Suspense fallback={<div className="hero-visual"><div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="JRIFGH vehicle ready for a journey through Morocco" /></div><span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span></div>}>
+          <HomepageHeroVisual />
+        </Suspense>
       </section>
 
       <section className="booking-wrap" id="booking">
