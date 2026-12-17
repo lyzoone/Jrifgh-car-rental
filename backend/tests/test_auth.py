@@ -162,6 +162,41 @@ def test_customer_can_login_and_receives_http_only_cookie(client, db_session):
     assert user.last_login_at is not None
 
 
+def test_production_login_sets_shared_api_cookie(client, db_session, monkeypatch):
+    password = "StrongTestPassword123!"
+    user = create_user(db_session, password=password)
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://www.jr.example"
+    )
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": password},
+    )
+
+    assert response.status_code == 200
+    cookies = response.headers.get_list("set-cookie")
+    api_cookie = next(cookie.lower() for cookie in cookies if "api_access_token=" in cookie)
+    assert "domain=.jr.example" in api_cookie
+    assert "httponly" in api_cookie
+    assert "secure" in api_cookie
+    assert "samesite=lax" in api_cookie
+
+
+def test_current_account_accepts_shared_api_cookie(client, db_session):
+    user = create_user(db_session)
+    client.cookies.set(
+        "api_access_token",
+        create_access_token(subject=str(user.id), token_version=user.token_version),
+    )
+
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == str(user.id)
+
+
 def test_login_accepts_email_with_different_letter_case(client, db_session):
     password = "StrongTestPassword123!"
     user = create_user(db_session, password=password)
@@ -237,7 +272,6 @@ def test_logout_clears_authentication_cookie(client):
     assert "samesite=lax" in cookie
 
 
-
 def test_current_account_returns_authenticated_user(client, db_session):
     user = create_user(db_session)
 
@@ -293,6 +327,29 @@ def test_production_rejects_cookie_mutations_from_untrusted_origin(
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Request origin is not allowed."
+
+
+def test_production_allows_shared_api_cookie_mutation_from_configured_origin(
+    client, monkeypatch
+):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(
+        main_module.settings, "public_app_url", "https://jr.example"
+    )
+    client.cookies.set("api_access_token", "present-cookie")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Origin": "https://www.jr.example"},
+    )
+
+    assert response.status_code == 200
+    cookies = response.headers.get_list("set-cookie")
+    assert any(
+        "api_access_token=" in cookie.lower()
+        and "domain=.jr.example" in cookie.lower()
+        for cookie in cookies
+    )
 
 
 def test_production_allows_cookie_mutation_from_configured_origin(
