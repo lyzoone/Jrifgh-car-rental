@@ -139,6 +139,11 @@ jobs:
           printf '%s\n' "$GET_HEADERS"
           echo "$GET_HEADERS" | grep -qi '^access-control-allow-origin: https://www.jrifghcar.com'
           echo "$GET_HEADERS" | grep -qi '^access-control-allow-credentials: true'
+          echo "=== ADMIN PHOTO LIST GET CORS ==="
+          PHOTO_GET=$(curl -sS -D - -o /dev/null --max-time 20 'https://api.jrifghcar.com/api/v1/admin/vehicles/00000000-0000-0000-0000-000000000001/photos' -H 'Origin: https://www.jrifghcar.com')
+          printf '%s\n' "$PHOTO_GET"
+          echo "$PHOTO_GET" | grep -qi '^access-control-allow-origin: https://www.jrifghcar.com'
+          echo "$PHOTO_GET" | grep -qi '^access-control-allow-credentials: true'
           echo "=== JSON POST PREFLIGHT ==="
           PREFLIGHT=$(curl -sS -D - -o /dev/null --max-time 20 -X OPTIONS https://api.jrifghcar.com/api/v1/admin/vehicles/00000000-0000-0000-0000-000000000001/photos -H 'Origin: https://www.jrifghcar.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type')
           printf '%s\n' "$PREFLIGHT"
