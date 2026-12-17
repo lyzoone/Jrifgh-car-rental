@@ -30,7 +30,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    const apiUrl = (process.env.JRIFGH_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+    // Pin production to the live API hostname. Amplify must never fall back
+    // to localhost if a build-time environment variable is unavailable.
+    const apiUrl = (
+      isProduction
+        ? "https://api.jrifghcar.com"
+        : process.env.JRIFGH_API_URL || "http://127.0.0.1:8000"
+    ).replace(/\/$/, "");
     return [
       {
         source: "/api/v1/:path*",
