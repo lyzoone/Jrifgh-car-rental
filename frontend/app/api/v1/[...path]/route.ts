@@ -7,7 +7,11 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
-const API_ORIGIN = "https://api.jrifghcar.com";
+const API_ORIGIN =
+  process.env.NODE_ENV === "production"
+    ? "https://api.jrifghcar.com"
+    : (process.env.JRIFGH_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
   "content-length",
