@@ -131,6 +131,34 @@ export default function AdminVehiclesPage() {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
 
+  async function deleteVehicle(vehicle: Vehicle) {
+    const confirmed = window.confirm(
+      `Delete ${vehicle.name}? This cannot be undone. Vehicles with reservation history cannot be deleted.`,
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(
+          typeof result?.detail === "string"
+            ? result.detail
+            : `Vehicle could not be deleted (HTTP ${response.status}).`,
+        );
+      }
+      setVehicles((previous) => previous.filter((item) => item.id !== vehicle.id));
+      setNotice(`${vehicle.name} was deleted from your fleet.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Vehicle could not be deleted.");
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -269,13 +297,13 @@ export default function AdminVehiclesPage() {
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", minWidth: "700px", borderCollapse: "collapse", textAlign: "left" }}>
               <thead><tr style={{ background: "#f5f8f8" }}>
-                {["VEHICLE", "CATEGORY", "DAILY RATE", "TRANSMISSION", "FUEL", "STATUS"].map((heading) => (
+                {["VEHICLE", "CATEGORY", "DAILY RATE", "TRANSMISSION", "FUEL", "STATUS", "ACTIONS"].map((heading) => (
                   <th key={heading} style={{ padding: "13px 11px", color: "#718087", fontSize: "8px", letterSpacing: ".7px", fontWeight: 800, borderBottom: "1px solid #e3e9eb" }}>{heading}</th>
                 ))}
               </tr></thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={6} style={{ padding: "35px", textAlign: "center", color: "#78858b", fontSize: "12px" }}>Loading vehicles...</td></tr>
+                  <tr><td colSpan={7} style={{ padding: "35px", textAlign: "center", color: "#78858b", fontSize: "12px" }}>Loading vehicles...</td></tr>
                 ) : filteredVehicles.length === 0 ? (
                   <tr><td colSpan={6} style={{ padding: "42px 15px", textAlign: "center", borderBottom: "1px solid #e3e9eb" }}>
                     <p style={{ margin: "0 0 7px", color: "#43535b", fontSize: "12px", fontWeight: 700 }}>{vehicles.length === 0 ? "No vehicles added yet" : "No vehicles match this search"}</p>
@@ -289,6 +317,9 @@ export default function AdminVehiclesPage() {
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.transmission}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.fuel_type}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.availability_status}</td>
+                    <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2" }}>
+                      <button type="button" onClick={() => void deleteVehicle(vehicle)} style={{ border: "1px solid #e7c9c6", borderRadius: "3px", padding: "8px 10px", background: "#fff", color: "#963b32", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>DELETE</button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
