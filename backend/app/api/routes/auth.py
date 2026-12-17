@@ -1,7 +1,6 @@
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select
@@ -31,18 +30,11 @@ from app.schemas.auth import (
 
 
 def _shared_cookie_domain() -> str | None:
-    """Return the production root domain for the API-only session cookie."""
+    """Return the shared production cookie domain for the JRIFGH website and API."""
     settings = get_settings()
-    if settings.environment != "production" or not settings.public_app_url:
+    if settings.environment != "production":
         return None
-    hostname = urlsplit(settings.public_app_url).hostname
-    if not hostname:
-        return None
-    hostname = hostname.lower().rstrip(".")
-    for prefix in ("www.", "api."):
-        if hostname.startswith(prefix):
-            hostname = hostname[len(prefix):]
-    return f".{hostname}" if hostname else None
+    return ".jrifghcar.com"
 
 
 router = APIRouter(
