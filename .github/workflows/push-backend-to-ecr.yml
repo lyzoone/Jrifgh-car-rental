@@ -93,6 +93,7 @@ jobs:
             --cluster jrifgh-production \
             --service jrifgh-backend-service \
             --task-definition "${{ steps.register-task.outputs.TASK_DEF_ARN }}" \
+            --health-check-grace-period-seconds 120 \
             --force-new-deployment
 
       - name: Wait for ECS deployment to finish
