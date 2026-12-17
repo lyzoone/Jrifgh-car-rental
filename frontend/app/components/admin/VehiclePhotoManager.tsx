@@ -41,7 +41,7 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-// Use the same-origin Next.js API rewrite so the admin session cookie is sent reliably on every browser, including iOS Safari.
+// Keep photo API calls on the frontend origin; Next.js rewrites /api/v1/* to the backend so the admin cookie stays first-party, including in iOS Safari.
 const API_BASE_URL = "";
 
 async function apiRequest(path: string, init?: RequestInit) {
