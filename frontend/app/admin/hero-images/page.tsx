@@ -22,6 +22,8 @@ const fieldStyle: React.CSSProperties = {
   fontSize: "12px",
 };
 
+const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+
 const buttonStyle: React.CSSProperties = {
   border: "1px solid #dfe7e9",
   borderRadius: "3px",
@@ -33,8 +35,8 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-async function apiRequest(path: string, init?: RequestInit) {
-  const response = await fetch(path, {
+async function apiRequest(path: string, init?: RequestInit, baseUrl = "") {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     credentials: "same-origin",
     headers: {
@@ -91,7 +93,7 @@ export default function AdminHeroImagesPage() {
     form.append("display_order", displayOrder);
     form.append("is_active", String(active));
     try {
-      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form });
+      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form }, API_UPLOAD_BASE_URL);
       if (input) input.value = "";
       setAltText("");
       setDisplayOrder(String(images.length));
