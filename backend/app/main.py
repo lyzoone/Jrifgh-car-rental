@@ -19,40 +19,48 @@ from app.api.routes.reviews import (
 settings = get_settings()
 
 
-def _public_host_aliases() -> set[str]:
-    """Return the configured public hostname and its www/non-www alias."""
+def _public_domain_root() -> str | None:
+    """Return the shared registrable hostname for the website/API domain pair."""
     hostname = urlsplit(settings.public_app_url or "").hostname
     if not hostname:
-        return set()
+        return None
 
     hostname = hostname.lower().rstrip(".")
-    alias = hostname[4:] if hostname.startswith("www.") else f"www.{hostname}"
-    return {hostname, alias}
+    if hostname.startswith("www."):
+        hostname = hostname[4:]
+    if hostname.startswith("api."):
+        hostname = hostname[4:]
+    return hostname or None
+
+
+def _public_host_aliases() -> set[str]:
+    """Return the apex, www, and API hostnames for the configured domain."""
+    domain_root = _public_domain_root()
+    if not domain_root:
+        return set()
+    return {domain_root, f"www.{domain_root}", f"api.{domain_root}"}
 
 
 def _trusted_hosts() -> list[str]:
-    """Allow only the configured public hostname and its www/non-www alias."""
+    """Allow the website and API hosts without trusting unrelated hosts."""
     if settings.environment != "production":
         return ["*"]
     return sorted(_public_host_aliases())
 
 
 def _trusted_origins() -> set[str]:
-    """Allow cookie-authenticated requests from either canonical domain alias."""
+    """Allow browser mutations only from the apex/www website origins."""
     configured_origin = _request_origin(settings.public_app_url)
-    if configured_origin is None:
+    domain_root = _public_domain_root()
+    if configured_origin is None or not domain_root:
         return set()
 
     parsed = urlsplit(configured_origin)
-    hostname = (parsed.hostname or "").lower().rstrip(".")
-    if not hostname:
-        return set()
-
-    alias = hostname[4:] if hostname.startswith("www.") else f"www.{hostname}"
     port = f":{parsed.port}" if parsed.port is not None else ""
+    scheme = parsed.scheme
     return {
-        configured_origin,
-        f"{parsed.scheme}://{alias}{port}",
+        f"{scheme}://{domain_root}{port}",
+        f"{scheme}://www.{domain_root}{port}",
     }
 
 
