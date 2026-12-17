@@ -41,9 +41,9 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-// Keep every admin API request, including multipart uploads, on the
-// first-party frontend origin. The Next.js proxy forwards the HttpOnly session
-// cookie to the API, avoiding browser cross-origin cookie delivery differences.
+// Normal admin requests stay on the first-party frontend origin through the
+// Next.js proxy. Image bytes go directly to the API subdomain so Amplify's
+// managed CloudFront layer never has to proxy a multipart upload.
 const API_BASE_URL = "";
 
 async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
@@ -95,35 +95,14 @@ async function uploadVehicleImage(
   metadata: { alt_text: string; display_order: number; is_primary: boolean },
 ) {
   const request = new FormData();
-  request.append("content_type", file.type);
-  request.append("file_size", String(file.size));
-  const intent = await apiRequest(
-    `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload-url`,
-    { method: "POST", body: request },
-  ) as { upload_url: string; key: string; content_type: string };
-
-  const uploaded = await fetch(intent.upload_url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": intent.content_type,
-      "x-amz-server-side-encryption": "AES256",
-    },
-    body: file,
-  });
-  if (!uploaded.ok) {
-    const reason = await uploaded.text().catch(() => "");
-    throw new Error(`Private image storage rejected the upload (HTTP ${uploaded.status}). ${reason.slice(0, 250)}`);
-  }
-
-  const finalize = new FormData();
-  finalize.append("key", intent.key);
-  finalize.append("content_type", intent.content_type);
-  finalize.append("alt_text", metadata.alt_text);
-  finalize.append("display_order", String(metadata.display_order));
-  finalize.append("is_primary", String(metadata.is_primary));
+  request.append("file", file);
+  request.append("alt_text", metadata.alt_text);
+  request.append("display_order", String(metadata.display_order));
+  request.append("is_primary", String(metadata.is_primary));
   return apiRequest(
-    `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/finalize-upload`,
-    { method: "POST", body: finalize },
+    `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`,
+    { method: "POST", body: request },
+    "https://api.jrifghcar.com",
   );
 }
 
