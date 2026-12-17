@@ -41,9 +41,9 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-// Normal admin requests stay on the first-party frontend origin through the
-// Next.js proxy. Image bytes go directly to the API subdomain so Amplify's
-// managed CloudFront layer never has to proxy a multipart upload.
+// Keep admin requests, including multipart image uploads, on the first-party
+// frontend origin. The Next.js API proxy forwards the browser's login cookies
+// to the backend, preserving the authenticated admin session.
 const API_BASE_URL = "";
 
 async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
@@ -102,7 +102,6 @@ async function uploadVehicleImage(
   return apiRequest(
     `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`,
     { method: "POST", body: request },
-    "https://api.jrifghcar.com",
   );
 }
 
