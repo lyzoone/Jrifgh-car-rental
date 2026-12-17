@@ -42,11 +42,28 @@ async function apiRequest(path: string, init?: RequestInit) {
       ...init?.headers,
     },
   });
+
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (HTTP ${response.status}).`);
+    const responseText = await response.text().catch(() => "");
+    let detail = "";
+    try {
+      const body = JSON.parse(responseText);
+      detail = typeof body?.detail === "string"
+        ? body.detail
+        : typeof body?.message === "string"
+          ? body.message
+          : responseText;
+    } catch {
+      detail = responseText;
+    }
+    const diagnostic = detail.trim().replace(/\\s+/g, " ").slice(0, 500);
+    throw new Error(diagnostic
+      ? `Upload request failed (HTTP ${response.status}): ${diagnostic}`
+      : `Upload request failed (HTTP ${response.status}); the server returned no error details.`);
   }
-  return response.status === 204 ? null : response.json();
+
+  if (response.status === 204) return null;
+  return response.json();
 }
 
 export default function HeroImageManager() {
