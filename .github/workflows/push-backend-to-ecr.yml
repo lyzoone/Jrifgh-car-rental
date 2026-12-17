@@ -151,11 +151,21 @@ jobs:
           fi
 
           echo "=== STOPPED TASK DETAILS ==="
-          STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --desired-status STOPPED --max-results 10 --query 'taskArns' --output text 2>/dev/null || true)
+          STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --desired-status STOPPED --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
           if [ -n "$STOPPED" ] && [ "$STOPPED" != "None" ]; then
             aws ecs describe-tasks --cluster jrifgh-production --tasks $STOPPED \
               --query 'tasks[].{task:taskArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' \
               --output json || true
           else
             echo "No stopped tasks returned."
+          fi
+
+          echo "=== RECENT STOPPED TASKS (CLUSTER-WIDE) ==="
+          RECENT_STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --desired-status STOPPED --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
+          if [ -n "$RECENT_STOPPED" ] && [ "$RECENT_STOPPED" != "None" ]; then
+            aws ecs describe-tasks --cluster jrifgh-production --tasks $RECENT_STOPPED \
+              --query 'tasks[].{task:taskArn,group:group,taskDefinition:taskDefinitionArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,stoppedAt:stoppedAt,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason}}' \
+              --output json || true
+          else
+            echo "No cluster-wide stopped tasks returned."
           fi
