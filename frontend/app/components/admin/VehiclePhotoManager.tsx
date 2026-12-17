@@ -89,6 +89,44 @@ async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_U
   return response.json();
 }
 
+async function uploadVehicleImage(
+  vehicleId: string,
+  file: File,
+  metadata: { alt_text: string; display_order: number; is_primary: boolean },
+) {
+  const request = new FormData();
+  request.append("content_type", file.type);
+  request.append("file_size", String(file.size));
+  const intent = await apiRequest(
+    `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload-url`,
+    { method: "POST", body: request },
+  ) as { upload_url: string; key: string; content_type: string };
+
+  const uploaded = await fetch(intent.upload_url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": intent.content_type,
+      "x-amz-server-side-encryption": "AES256",
+    },
+    body: file,
+  });
+  if (!uploaded.ok) {
+    const reason = await uploaded.text().catch(() => "");
+    throw new Error(`Private image storage rejected the upload (HTTP ${uploaded.status}). ${reason.slice(0, 250)}`);
+  }
+
+  const finalize = new FormData();
+  finalize.append("key", intent.key);
+  finalize.append("content_type", intent.content_type);
+  finalize.append("alt_text", metadata.alt_text);
+  finalize.append("display_order", String(metadata.display_order));
+  finalize.append("is_primary", String(metadata.is_primary));
+  return apiRequest(
+    `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/finalize-upload`,
+    { method: "POST", body: finalize },
+  );
+}
+
 export default function VehiclePhotoManager({ vehicleId }: Props) {
   const [photos, setPhotos] = useState<VehiclePhoto[]>([]);
   const [imageUrl, setImageUrl] = useState("");
@@ -165,15 +203,11 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
     setSaving(true);
     setError("");
     setNotice("");
-    const form = new FormData();
-    form.append("file", file);
-    form.append("alt_text", uploadAltText.trim());
-    form.append("display_order", uploadDisplayOrder);
-    form.append("is_primary", String(uploadPrimary));
     try {
-      await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
-        method: "POST",
-        body: form,
+      await uploadVehicleImage(vehicleId, file, {
+        alt_text: uploadAltText.trim(),
+        display_order: Number(uploadDisplayOrder),
+        is_primary: uploadPrimary,
       });
       if (fileInput) fileInput.value = "";
       setUploadAltText("");
@@ -193,15 +227,11 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
     setSaving(true);
     setError("");
     setNotice("");
-    const form = new FormData();
-    form.append("file", file);
-    form.append("alt_text", photo.alt_text || "");
-    form.append("display_order", String(photo.display_order));
-    form.append("is_primary", String(photo.is_primary));
     try {
-      await apiRequest(`/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`, {
-        method: "POST",
-        body: form,
+      await uploadVehicleImage(vehicleId, file, {
+        alt_text: photo.alt_text || "",
+        display_order: photo.display_order,
+        is_primary: photo.is_primary,
       });
       await apiRequest(`/api/v1/admin/vehicle-photos/${encodeURIComponent(photo.id)}`, {
         method: "DELETE",
