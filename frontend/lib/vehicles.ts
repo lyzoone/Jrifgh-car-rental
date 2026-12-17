@@ -32,6 +32,17 @@ export type Vehicle = {
  * Local image fallbacks used until vehicle photos are managed through the API.
  * Database photos always take priority over these files.
  */
+export function getPrimaryVehiclePhoto(vehicle: Pick<Vehicle, "photos">): VehiclePhoto | undefined {
+  const primary = vehicle.photos?.find((photo) => photo.is_primary);
+  if (primary) return primary;
+
+  // When no photo is explicitly primary, show the newest uploaded photo.
+  // This prevents an older, broken URL from hiding a newly uploaded S3 image.
+  return [...(vehicle.photos ?? [])].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  )[0];
+}
+
 export function getVehicleFallbackImages(
   vehicle: Pick<Vehicle, "name" | "brand" | "model">,
 ): string[] {
