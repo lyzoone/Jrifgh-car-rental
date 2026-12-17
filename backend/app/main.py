@@ -1,6 +1,7 @@
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core.config import get_settings
@@ -71,6 +72,13 @@ app = FastAPI(
     openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts())
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=sorted(_trusted_origins()),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
 
 
 def _request_origin(value: str | None) -> str | None:
@@ -108,7 +116,7 @@ async def enforce_csrf_origin(request: Request, call_next):
     if (
         settings.environment == "production"
         and request.method in unsafe_methods
-        and request.cookies.get("access_token")
+        and (request.cookies.get("access_token") or request.cookies.get("api_access_token"))
         and not is_payment_webhook
     ):
         trusted_origins = _trusted_origins()

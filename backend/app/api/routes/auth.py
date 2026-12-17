@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select
@@ -27,6 +28,21 @@ from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
 )
+
+
+def _shared_cookie_domain() -> str | None:
+    """Return the production root domain for the API-only session cookie."""
+    settings = get_settings()
+    if settings.environment != "production" or not settings.public_app_url:
+        return None
+    hostname = urlsplit(settings.public_app_url).hostname
+    if not hostname:
+        return None
+    hostname = hostname.lower().rstrip(".")
+    for prefix in ("www.", "api."):
+        if hostname.startswith(prefix):
+            hostname = hostname[len(prefix):]
+    return f".{hostname}" if hostname else None
 
 
 router = APIRouter(
@@ -160,6 +176,18 @@ def login(
         max_age=settings.access_token_expire_minutes * 60,
         path="/",
     )
+    shared_domain = _shared_cookie_domain()
+    if shared_domain:
+        response.set_cookie(
+            key="api_access_token",
+            value=access_token,
+            domain=shared_domain,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=settings.access_token_expire_minutes * 60,
+            path="/",
+        )
 
     return LoginResponse(
         message="Login successful.",
@@ -203,6 +231,16 @@ def logout(response: Response):
         samesite="lax",
         path="/",
     )
+    shared_domain = _shared_cookie_domain()
+    if shared_domain:
+        response.delete_cookie(
+            key="api_access_token",
+            domain=shared_domain,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            path="/",
+        )
 
     return {"message": "Logout successful."}
 

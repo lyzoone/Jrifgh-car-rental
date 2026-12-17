@@ -13,9 +13,12 @@ from app.models import User
 
 def get_current_user(
     access_token: str | None = Cookie(default=None),
+    api_access_token: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
 ) -> User:
     """Identify and authenticate the user from the JWT cookie."""
+
+    access_token = access_token or api_access_token
 
     if not access_token:
         raise HTTPException(
