@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import VehicleImage from "../../components/VehicleImage";
-import { getVehicle, getVehicleFallbackImages } from "../../../lib/vehicles";
+import { getPrimaryVehiclePhoto, getVehicle, getVehicleFallbackImages } from "../../../lib/vehicles";
 
 export default function VehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
   return (
@@ -44,8 +44,7 @@ async function VehicleDetailsPageContent({
     );
   }
 
-  const primaryPhoto =
-    vehicle.photos?.find((photo) => photo.is_primary) ?? vehicle.photos?.[0];
+  const primaryPhoto = getPrimaryVehiclePhoto(vehicle);
   const fallbackImages = getVehicleFallbackImages(vehicle);
   const fallbackImage = fallbackImages[0];
   const mainImageUrl = primaryPhoto?.image_url ?? fallbackImage;
