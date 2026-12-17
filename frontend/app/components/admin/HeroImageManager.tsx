@@ -33,12 +33,10 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-// Use the first-party frontend proxy for reads and metadata changes so the
-// browser sends its JRIFGH session cookie consistently. Binary uploads go
-// directly to the API because Amplify CloudFront rejects multipart POSTs.
+// Keep every request on the first-party frontend origin. The Next.js API
+// route forwards cookies and multipart bodies directly to the backend.
 const API_BASE_URL = "";
-const API_UPLOAD_BASE_URL =
-  process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+const API_UPLOAD_BASE_URL = "";
 
 async function apiRequest(
   path: string,
