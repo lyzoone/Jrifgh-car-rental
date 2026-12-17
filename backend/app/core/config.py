@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     # Private S3 storage for vehicle and homepage hero images.
     s3_bucket_name: str | None = None
+    s3_region: str = "us-east-1"
+
+    # Region for the application infrastructure (for example, ECS and RDS).
     aws_region: str = "eu-west-3"
 
     # JWT authentication configuration
