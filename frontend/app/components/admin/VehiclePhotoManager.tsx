@@ -69,7 +69,7 @@ async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_U
     } catch {
       detail = responseText;
     }
-    const diagnostic = detail.trim().replace(/\\s+/g, " ").slice(0, 500);
+    const diagnostic = detail.trim().replace(/\s+/g, " ").slice(0, 500);
     const responseHeaders = [
       ["server", response.headers.get("server")],
       ["via", response.headers.get("via")],
