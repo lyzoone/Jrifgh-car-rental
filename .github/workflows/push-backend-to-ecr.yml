@@ -107,6 +107,15 @@ jobs:
           if [ -n "$TG" ] && [ "$TG" != "None" ]; then
             aws elbv2 describe-target-health --target-group-arn "$TG" --output json || true
           fi
+
+          echo "=== PREVIOUSLY STARTED TASK DETAILS ==="
+          aws ecs describe-tasks --cluster jrifgh-production --tasks e23b3acc100345f6af0a875d3982a619 1e6f7c45126b4e0f8b48526c9ba7e324 --query 'tasks[].{task:taskArn,lastStatus:lastStatus,desiredStatus:desiredStatus,taskDefinition:taskDefinitionArn,stopCode:stopCode,stoppedReason:stoppedReason,startedAt:startedAt,stoppedAt:stoppedAt,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' --output json || true
+
+          echo "=== PUBLIC API HEALTH ==="
+          curl -sS -i --max-time 15 https://api.jrifghcar.com/ || true
+          echo "=== FRONTEND ORIGIN CORS PREFLIGHT ==="
+          curl -sS -i --max-time 15 -X OPTIONS https://api.jrifghcar.com/api/v1/admin/vehicles/1/photos -H 'Origin: https://www.jrifghcar.com' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: content-type' || true
+
           echo "=== SERVICE TASKS ==="
           TASKS=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
           if [ -n "$TASKS" ] && [ "$TASKS" != "None" ]; then
