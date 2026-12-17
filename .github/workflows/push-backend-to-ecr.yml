@@ -33,6 +33,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and Push Docker Image
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           REPOSITORY: jrifgh-backend
@@ -42,6 +43,7 @@ jobs:
           docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
 
       - name: Download current ECS task definition
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
           aws ecs describe-task-definition \
             --task-definition jrifgh-backend-task \
@@ -49,6 +51,7 @@ jobs:
             --output json > task-definition.json
 
       - name: Set new image in task definition
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
@@ -74,6 +77,7 @@ jobs:
           ' task-definition.json > task-definition-updated.json
 
       - name: Register new task definition
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         id: register-task
         run: |
           TASK_DEF_ARN=$(aws ecs register-task-definition \
@@ -83,6 +87,7 @@ jobs:
           echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
 
       - name: Deploy to ECS service
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
           aws ecs update-service \
             --cluster jrifgh-production \
@@ -91,6 +96,7 @@ jobs:
             --force-new-deployment
 
       - name: Wait for ECS deployment to finish
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
           aws ecs wait services-stable \
             --cluster jrifgh-production \
@@ -113,6 +119,25 @@ jobs:
             aws ecs describe-task-definition --task-definition "$TASK_DEF" \
               --query 'taskDefinition.{revision:revision,containerDefinitions:containerDefinitions[].{name:name,image:image,portMappings:portMappings,healthCheck:healthCheck,command:command,entryPoint:entryPoint}}' \
               --output json || true
+          fi
+
+          echo "=== SERVICE LOAD BALANCER CONFIGURATION ==="
+          aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].{loadBalancers:loadBalancers,networkConfiguration:networkConfiguration,healthCheckGracePeriodSeconds:healthCheckGracePeriodSeconds}' --output json || true
+
+          echo "=== TARGET GROUP HEALTH CHECK CONFIGURATION ==="
+          TG_ARN=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].loadBalancers[0].targetGroupArn' --output text 2>/dev/null || true)
+          if [ -n "$TG_ARN" ] && [ "$TG_ARN" != "None" ]; then
+            aws elbv2 describe-target-groups --target-group-arns "$TG_ARN" --query 'TargetGroups[].{name:TargetGroupName,protocol:Protocol,port:Port,healthCheckProtocol:HealthCheckProtocol,healthCheckPort:HealthCheckPort,healthCheckPath:HealthCheckPath,matcher:Matcher,interval:HealthCheckIntervalSeconds,timeout:HealthCheckTimeoutSeconds,healthyThreshold:HealthyThresholdCount,unhealthyThreshold:UnhealthyThresholdCount,vpc:VpcId}' --output json || true
+            echo "=== INDIVIDUAL TARGET HEALTH AND FAILURE REASONS ==="
+            aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query 'TargetHealthDescriptions[].{target:Target.Id,port:Target.Port,availabilityZone:Target.AvailabilityZone,state:TargetHealth.State,reason:TargetHealth.Reason,description:TargetHealth.Description,healthCheckPort:HealthCheckPort}' --output json || true
+          else
+            echo "No target group ARN attached to ECS service."
+          fi
+
+          echo "=== LOAD BALANCER LISTENERS ==="
+          ALB_ARN=$(aws elbv2 describe-load-balancers --names jrifgh-production-alb --query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)
+          if [ -n "$ALB_ARN" ] && [ "$ALB_ARN" != "None" ]; then
+            aws elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query 'Listeners[].{port:Port,protocol:Protocol,defaultActions:DefaultActions}' --output json || true
           fi
 
           echo "=== STOPPED TASK DETAILS ==="
