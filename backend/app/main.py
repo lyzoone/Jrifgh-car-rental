@@ -19,13 +19,41 @@ from app.api.routes.reviews import (
 settings = get_settings()
 
 
+def _public_host_aliases() -> set[str]:
+    """Return the configured public hostname and its www/non-www alias."""
+    hostname = urlsplit(settings.public_app_url or "").hostname
+    if not hostname:
+        return set()
+
+    hostname = hostname.lower().rstrip(".")
+    alias = hostname[4:] if hostname.startswith("www.") else f"www.{hostname}"
+    return {hostname, alias}
+
+
 def _trusted_hosts() -> list[str]:
-    """Allow only the configured public hostname in production."""
+    """Allow only the configured public hostname and its www/non-www alias."""
     if settings.environment != "production":
         return ["*"]
+    return sorted(_public_host_aliases())
 
-    hostname = urlsplit(settings.public_app_url or "").hostname
-    return [hostname.lower().rstrip(".")] if hostname else []
+
+def _trusted_origins() -> set[str]:
+    """Allow cookie-authenticated requests from either canonical domain alias."""
+    configured_origin = _request_origin(settings.public_app_url)
+    if configured_origin is None:
+        return set()
+
+    parsed = urlsplit(configured_origin)
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if not hostname:
+        return set()
+
+    alias = hostname[4:] if hostname.startswith("www.") else f"www.{hostname}"
+    port = f":{parsed.port}" if parsed.port is not None else ""
+    return {
+        configured_origin,
+        f"{parsed.scheme}://{alias}{port}",
+    }
 
 
 app = FastAPI(
@@ -75,10 +103,10 @@ async def enforce_csrf_origin(request: Request, call_next):
         and request.cookies.get("access_token")
         and not is_payment_webhook
     ):
-        trusted_origin = _request_origin(settings.public_app_url)
+        trusted_origins = _trusted_origins()
         request_origin = _request_origin(request.headers.get("origin"))
 
-        if trusted_origin is None or request_origin != trusted_origin:
+        if request_origin is None or request_origin not in trusted_origins:
             return JSONResponse(
                 status_code=403,
                 content={"detail": "Request origin is not allowed."},
