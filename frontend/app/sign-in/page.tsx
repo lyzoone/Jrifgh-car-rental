@@ -5,6 +5,13 @@ import { useRouter } from "next/navigation";
 
 type LoginResult = { message: string; role: "Customer" | "Admin" };
 
+// Authenticate directly with the API so the browser receives the shared
+// .jrifghcar.com HttpOnly cookie from its owning domain. This cookie is then
+// sent to both www.jrifghcar.com and api.jrifghcar.com for admin uploads.
+const AUTH_API_BASE_URL = process.env.NODE_ENV === "production"
+  ? "https://api.jrifghcar.com"
+  : "";
+
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -17,9 +24,9 @@ export default function SignInPage() {
     setError("");
     setLoading(true);
     try {
-      const response = await fetch("/api/v1/auth/login", {
+      const response = await fetch(`${AUTH_API_BASE_URL}/api/v1/auth/login`, {
         method: "POST",
-        credentials: "same-origin",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
