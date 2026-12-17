@@ -35,6 +35,7 @@ const buttonStyle: React.CSSProperties = {
 
 // Keep normal admin API requests on the first-party frontend origin.
 const API_BASE_URL = "";
+const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
 // Send multipart files directly to the API. Amplify's CloudFront edge rejects
 // these upload POSTs before the Next.js proxy can forward them. The API accepts
 // the shared .jrifghcar.com admin cookie and has production CORS enabled.
