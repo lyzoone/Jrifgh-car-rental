@@ -95,3 +95,32 @@ jobs:
           aws ecs wait services-stable \
             --cluster jrifgh-production \
             --services jrifgh-backend-service
+
+      - name: Capture ECS diagnostics if deployment is unhealthy
+        if: always()
+        shell: bash
+        run: |
+          echo "=== ECS SERVICE STATUS ==="
+          aws ecs describe-services \
+            --cluster jrifgh-production \
+            --services jrifgh-backend-service \
+            --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,deployments:deployments[].{status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},recentEvents:events[0:10].[createdAt,message]}' \
+            --output json || true
+
+          echo "=== CURRENT TASK DEFINITION PORTS AND HEALTH CHECK ==="
+          TASK_DEF=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].taskDefinition' --output text 2>/dev/null || true)
+          if [ -n "$TASK_DEF" ] && [ "$TASK_DEF" != "None" ]; then
+            aws ecs describe-task-definition --task-definition "$TASK_DEF" \
+              --query 'taskDefinition.{revision:revision,containerDefinitions:containerDefinitions[].{name:name,image:image,portMappings:portMappings,healthCheck:healthCheck,command:command,entryPoint:entryPoint}}' \
+              --output json || true
+          fi
+
+          echo "=== STOPPED TASK DETAILS ==="
+          STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --desired-status STOPPED --max-results 10 --query 'taskArns' --output text 2>/dev/null || true)
+          if [ -n "$STOPPED" ] && [ "$STOPPED" != "None" ]; then
+            aws ecs describe-tasks --cluster jrifgh-production --tasks $STOPPED \
+              --query 'tasks[].{task:taskArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' \
+              --output json || true
+          else
+            echo "No stopped tasks returned."
+          fi
