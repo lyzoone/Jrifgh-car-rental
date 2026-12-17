@@ -52,12 +52,22 @@ async function apiRequest(path: string, init?: RequestInit) {
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const message =
-      typeof body?.detail === "string"
+    const responseText = await response.text().catch(() => "");
+    let detail = "";
+    try {
+      const body = JSON.parse(responseText);
+      detail = typeof body?.detail === "string"
         ? body.detail
-        : `Request failed (${response.status}).`;
-    throw new Error(message);
+        : typeof body?.message === "string"
+          ? body.message
+          : responseText;
+    } catch {
+      detail = responseText;
+    }
+    const diagnostic = detail.trim().replace(/\\s+/g, " ").slice(0, 500);
+    throw new Error(diagnostic
+      ? `Upload request failed (HTTP ${response.status}): ${diagnostic}`
+      : `Upload request failed (HTTP ${response.status}); the server returned no error details.`);
   }
 
   if (response.status === 204) return null;
