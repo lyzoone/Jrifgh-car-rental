@@ -29,7 +29,7 @@ class ImageStorageError(RuntimeError):
 @lru_cache
 def _s3_client():
     settings = get_settings()
-    return boto3.client("s3", region_name=settings.aws_region)
+    return boto3.client("s3", region_name=settings.s3_region)
 
 
 def configured_bucket() -> str:
