@@ -33,10 +33,7 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-const API_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
-
-async function apiRequest(path: string, init?: RequestInit) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+// Use the first-party frontend proxy for reads and metadata changes so the\n// browser sends its JRIFGH session cookie consistently. Binary uploads go\n// directly to the API because Amplify CloudFront rejects multipart POSTs.\nconst API_BASE_URL = "";\nconst API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production"\n  ? "https://api.jrifghcar.com"\n  : "";\n\nasync function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {\n  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     credentials: "include",
     headers: {
@@ -110,7 +107,7 @@ export default function HeroImageManager() {
     form.append("display_order", displayOrder);
     form.append("is_active", String(active));
     try {
-      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form });
+      await apiRequest("/api/v1/admin/hero-images/upload", { method: "POST", body: form }, API_UPLOAD_BASE_URL);
       if (input) input.value = "";
       setAltText("");
       setDisplayOrder(String(images.length));
