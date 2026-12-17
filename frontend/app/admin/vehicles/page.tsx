@@ -182,12 +182,27 @@ export default function AdminVehiclesPage() {
       );
 
       if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(
-          typeof result?.detail === "string"
-            ? result.detail
-            : `Photo upload failed (HTTP ${response.status}).`,
-        );
+        const responseBody = await response.text().catch(() => "");
+        let detail = "";
+        try {
+          const result = responseBody ? JSON.parse(responseBody) : null;
+          detail =
+            typeof result?.detail === "string"
+              ? result.detail
+              : responseBody;
+        } catch {
+          detail = responseBody;
+        }
+        const diagnostic = [
+          `Photo upload failed (HTTP ${response.status}).`,
+          detail.trim().slice(0, 500),
+          `Server: ${response.headers.get("server") || "unknown"}`,
+          `Content-Type: ${response.headers.get("content-type") || "unknown"}`,
+          response.headers.get("x-cache")
+            ? `Cache: ${response.headers.get("x-cache")}`
+            : "",
+        ].filter(Boolean).join(" ");
+        throw new Error(diagnostic);
       }
 
       setNotice(`Photo for ${vehicle.name} uploaded and saved successfully.`);
