@@ -162,7 +162,7 @@ export default function AdminVehiclesPage() {
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     setError("");
-    setNotice("");
+    setNotice(`Uploading ${file.name}...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
@@ -359,18 +359,19 @@ export default function AdminVehiclesPage() {
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.availability_status}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2" }}>
                       <div style={{ display: "flex", gap: "7px", alignItems: "center", flexWrap: "wrap" }}>
-                        <label style={{ display: "inline-block", border: "1px solid #b9dadd", borderRadius: "3px", padding: "8px 10px", background: "#f4fbfb", color: "#087c8b", fontSize: "9px", fontWeight: 800, cursor: uploadingVehicleId === vehicle.id ? "wait" : "pointer", opacity: uploadingVehicleId === vehicle.id ? 0.6 : 1 }}>
+                        <label style={{ position: "relative", display: "inline-block", overflow: "hidden", border: "1px solid #b9dadd", borderRadius: "3px", padding: "8px 10px", background: "#f4fbfb", color: "#087c8b", fontSize: "9px", fontWeight: 800, cursor: uploadingVehicleId === vehicle.id ? "wait" : "pointer", opacity: uploadingVehicleId === vehicle.id ? 0.6 : 1 }}>
                           {uploadingVehicleId === vehicle.id ? "UPLOADING..." : "ADD PHOTO"}
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             disabled={uploadingVehicleId !== null}
+                            aria-label={`Add photo for ${vehicle.name}`}
                             onChange={(event) => {
                               const file = event.currentTarget.files?.[0];
-                              if (file) void uploadVehiclePhoto(vehicle, file);
                               event.currentTarget.value = "";
+                              if (file) void uploadVehiclePhoto(vehicle, file);
                             }}
-                            style={{ display: "none" }}
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }}
                           />
                         </label>
                         <button type="button" onClick={() => void deleteVehicle(vehicle)} style={{ border: "1px solid #e7c9c6", borderRadius: "3px", padding: "8px 10px", background: "#fff", color: "#963b32", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>DELETE</button>
