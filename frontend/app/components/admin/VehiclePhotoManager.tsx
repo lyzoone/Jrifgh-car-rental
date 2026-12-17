@@ -41,7 +41,8 @@ const actionStyle = {
   cursor: "pointer",
 } as const;
 
-const API_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+// Use the same-origin Next.js API rewrite so the admin session cookie is sent reliably on every browser, including iOS Safari.
+const API_BASE_URL = "";
 
 async function apiRequest(path: string, init?: RequestInit) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
