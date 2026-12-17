@@ -96,6 +96,23 @@ jobs:
             --health-check-grace-period-seconds 120 \
             --force-new-deployment
 
+      - name: Inspect live ECS deployment before waiting
+        if: always()
+        shell: bash
+        run: |
+          echo "=== LIVE ECS DEPLOYMENTS ==="
+          aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,grace:healthCheckGracePeriodSeconds,deployments:deployments[].{id:id,status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},events:events[0:10].[createdAt,message]}' --output json || true
+          echo "=== TARGET HEALTH ==="
+          TG=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].loadBalancers[0].targetGroupArn' --output text 2>/dev/null || true)
+          if [ -n "$TG" ] && [ "$TG" != "None" ]; then
+            aws elbv2 describe-target-health --target-group-arn "$TG" --output json || true
+          fi
+          echo "=== SERVICE TASKS ==="
+          TASKS=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
+          if [ -n "$TASKS" ] && [ "$TASKS" != "None" ]; then
+            aws ecs describe-tasks --cluster jrifgh-production --tasks $TASKS --output json || true
+          fi
+
       - name: Wait for ECS deployment to finish
         if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
