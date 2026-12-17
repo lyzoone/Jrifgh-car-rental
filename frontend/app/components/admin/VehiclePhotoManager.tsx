@@ -45,6 +45,7 @@ const actionStyle = {
 // frontend origin. The Next.js API proxy forwards the browser's login cookies
 // to the backend, preserving the authenticated admin session.
 const API_BASE_URL = "";
+const API_UPLOAD_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
 
 async function apiRequest(path: string, init?: RequestInit, baseUrl = API_BASE_URL) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -102,6 +103,7 @@ async function uploadVehicleImage(
   return apiRequest(
     `/api/v1/admin/vehicles/${encodeURIComponent(vehicleId)}/photos/upload`,
     { method: "POST", body: request },
+    API_UPLOAD_BASE_URL,
   );
 }
 
