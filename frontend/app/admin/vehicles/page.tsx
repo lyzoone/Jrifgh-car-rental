@@ -172,13 +172,13 @@ export default function AdminVehiclesPage() {
       body.append("display_order", "0");
       body.append("is_primary", "true");
 
-      // Send photo bytes directly to the API. The same-origin website proxy
-      // is served through Amplify/CloudFront, which was rejecting these uploads.
+      // Use the same-origin API proxy as the working vehicle-list request.
+      // It forwards the authenticated website session cookie to the backend.
       const response = await fetch(
-        `https://api.jrifghcar.com/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
         {
           method: "POST",
-          credentials: "include",
+          credentials: "same-origin",
           body,
         },
       );
