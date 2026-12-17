@@ -7,7 +7,7 @@ type LoginResult = { message: string; role: "Customer" | "Admin" };
 
 // Authenticate through the same-origin Next.js API proxy. This sets the
 // session cookie on www.jrifghcar.com and keeps admin requests first-party.
-const AUTH_API_BASE_URL = "";
+const AUTH_API_BASE_URL = process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
 
 export default function SignInPage() {
   const router = useRouter();
