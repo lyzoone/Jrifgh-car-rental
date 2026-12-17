@@ -35,6 +35,8 @@ from app.services.image_storage import (
     delete_image,
     make_s3_reference,
     presigned_image_url,
+    presigned_upload_url,
+    read_uploaded_image,
     upload_image,
 )
 
@@ -1044,6 +1046,88 @@ def create_vehicle_photo(
     db.refresh(photo)
     return photo
 
+
+
+@router.post(
+    "/vehicles/{vehicle_id}/photos/upload-url",
+    status_code=status.HTTP_200_OK,
+)
+def create_vehicle_photo_upload_url(
+    vehicle_id: uuid.UUID,
+    content_type: str = Form(...),
+    file_size: int = Form(..., ge=1, le=MAX_IMAGE_BYTES),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Issue a short-lived S3 upload URL; image bytes never pass through Amplify."""
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=415, detail="Upload a JPEG, PNG, or WebP image.")
+    key = f"vehicles/{vehicle_id}/{uuid.uuid4().hex}{ALLOWED_IMAGE_TYPES[content_type]}"
+    try:
+        url = presigned_upload_url(key, content_type)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"upload_url": url, "key": key, "content_type": content_type}
+
+
+@router.post(
+    "/vehicles/{vehicle_id}/photos/finalize-upload",
+    response_model=VehiclePhotoRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def finalize_vehicle_photo_upload(
+    vehicle_id: uuid.UUID,
+    key: str = Form(...),
+    content_type: str = Form(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    display_order: int = Form(default=0, ge=0),
+    is_primary: bool = Form(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Verify an S3 upload and attach it to the vehicle."""
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+    if content_type not in ALLOWED_IMAGE_TYPES or not key.startswith(f"vehicles/{vehicle_id}/"):
+        raise HTTPException(status_code=400, detail="Invalid vehicle image upload.")
+    try:
+        content, stored_content_type = read_uploaded_image(key)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    extension = _validate_image_upload(stored_content_type, content)
+    if extension != ALLOWED_IMAGE_TYPES[content_type]:
+        raise HTTPException(status_code=415, detail="The uploaded file type does not match its requested type.")
+
+    reference = make_s3_reference(key)
+    if is_primary:
+        for existing in db.scalars(
+            select(VehiclePhoto).where(
+                VehiclePhoto.vehicle_id == vehicle_id,
+                VehiclePhoto.is_primary.is_(True),
+            )
+        ).all():
+            existing.is_primary = False
+    photo = VehiclePhoto(
+        vehicle_id=vehicle_id,
+        image_url=reference,
+        alt_text=alt_text,
+        display_order=display_order,
+        is_primary=is_primary,
+    )
+    db.add(photo)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            delete_image(reference)
+        except ImageStorageError:
+            pass
+        raise
+    db.refresh(photo)
+    return _photo_read(photo)
 
 
 @router.post(
