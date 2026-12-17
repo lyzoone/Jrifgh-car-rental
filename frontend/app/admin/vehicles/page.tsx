@@ -82,6 +82,7 @@ export default function AdminVehiclesPage() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingVehicleId, setUploadingVehicleId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -156,6 +157,45 @@ export default function AdminVehiclesPage() {
       setNotice(`${vehicle.name} was deleted from your fleet.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Vehicle could not be deleted.");
+    }
+  }
+
+  async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
+    setError("");
+    setNotice("");
+    setUploadingVehicleId(vehicle.id);
+
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("alt_text", vehicle.name);
+      body.append("display_order", "0");
+      body.append("is_primary", "true");
+
+      const response = await fetch(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          body,
+        },
+      );
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(
+          typeof result?.detail === "string"
+            ? result.detail
+            : `Photo upload failed (HTTP ${response.status}).`,
+        );
+      }
+
+      setNotice(`Photo for ${vehicle.name} uploaded and saved successfully.`);
+      await loadVehicles();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Photo upload failed.");
+    } finally {
+      setUploadingVehicleId(null);
     }
   }
 
@@ -318,7 +358,23 @@ export default function AdminVehiclesPage() {
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.fuel_type}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.availability_status}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2" }}>
-                      <button type="button" onClick={() => void deleteVehicle(vehicle)} style={{ border: "1px solid #e7c9c6", borderRadius: "3px", padding: "8px 10px", background: "#fff", color: "#963b32", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>DELETE</button>
+                      <div style={{ display: "flex", gap: "7px", alignItems: "center", flexWrap: "wrap" }}>
+                        <label style={{ display: "inline-block", border: "1px solid #b9dadd", borderRadius: "3px", padding: "8px 10px", background: "#f4fbfb", color: "#087c8b", fontSize: "9px", fontWeight: 800, cursor: uploadingVehicleId === vehicle.id ? "wait" : "pointer", opacity: uploadingVehicleId === vehicle.id ? 0.6 : 1 }}>
+                          {uploadingVehicleId === vehicle.id ? "UPLOADING..." : "ADD PHOTO"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={uploadingVehicleId !== null}
+                            onChange={(event) => {
+                              const file = event.currentTarget.files?.[0];
+                              if (file) void uploadVehiclePhoto(vehicle, file);
+                              event.currentTarget.value = "";
+                            }}
+                            style={{ display: "none" }}
+                          />
+                        </label>
+                        <button type="button" onClick={() => void deleteVehicle(vehicle)} style={{ border: "1px solid #e7c9c6", borderRadius: "3px", padding: "8px 10px", background: "#fff", color: "#963b32", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>DELETE</button>
+                      </div>
                     </td>
                   </tr>
                 ))}
