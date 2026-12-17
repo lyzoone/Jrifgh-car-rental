@@ -110,8 +110,18 @@ jobs:
           aws ecs describe-services \
             --cluster jrifgh-production \
             --services jrifgh-backend-service \
-            --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,deployments:deployments[].{status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},recentEvents:events[0:10].[createdAt,message]}' \
+            --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,controller:deploymentController,deploymentConfiguration:deploymentConfiguration,deployments:deployments[].{id:id,status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},recentEvents:events[0:15].[createdAt,message]}' \
             --output json || true
+
+          echo "=== RUNNING TASKS AND THEIR TASK DEFINITIONS ==="
+          RUNNING=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --desired-status RUNNING --query 'taskArns' --output text 2>/dev/null || true)
+          if [ -n "$RUNNING" ] && [ "$RUNNING" != "None" ]; then
+            aws ecs describe-tasks --cluster jrifgh-production --tasks $RUNNING \
+              --query 'tasks[].{task:taskArn,taskDefinition:taskDefinitionArn,lastStatus:lastStatus,healthStatus:healthStatus,startedAt:startedAt,containers:containers[].{name:name,lastStatus:lastStatus,healthStatus:healthStatus,reason:reason}}' \
+              --output json || true
+          else
+            echo "No running tasks returned."
+          fi
 
           echo "=== CURRENT TASK DEFINITION PORTS AND HEALTH CHECK ==="
           TASK_DEF=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].taskDefinition' --output text 2>/dev/null || true)
