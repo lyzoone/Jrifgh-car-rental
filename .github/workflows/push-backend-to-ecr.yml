@@ -70,7 +70,12 @@ jobs:
             )
             | .containerDefinitions |= map(
                 if .name == "jrifgh-backend"
-                then .image = $IMAGE
+                then
+                  .image = $IMAGE
+                  | .environment = (
+                      ((.environment // []) | map(select(.name != "S3_REGION")))
+                      + [{"name":"S3_REGION","value":"eu-west-3"}]
+                    )
                 else .
                 end
               )
