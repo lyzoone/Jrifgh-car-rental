@@ -38,7 +38,7 @@ const buttonStyle: React.CSSProperties = {
 async function apiRequest(path: string, init?: RequestInit, baseUrl = "") {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    credentials: "same-origin",
+    credentials: "include",
     headers: {
       ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
