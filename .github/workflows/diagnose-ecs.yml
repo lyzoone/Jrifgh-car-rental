@@ -1,0 +1,47 @@
+name: Diagnose JRIFGH ECS backend
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::561140017805:role/JRIFGH-GitHub-Actions-Role
+          aws-region: eu-west-3
+
+      - name: Inspect current ECS service and recent tasks
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== CURRENT SERVICE ==="
+          aws ecs describe-services \
+            --cluster jrifgh-production \
+            --services jrifgh-backend-service \
+            --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,deployments:deployments[].{status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},recentEvents:events[0:12].[createdAt,message]}' \
+            --output json
+
+          echo "=== ACTIVE TASK DEFINITION ==="
+          TASK_DEF=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].taskDefinition' --output text)
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_DEF" \
+            --query 'taskDefinition.{family:family,revision:revision,cpu:cpu,memory:memory,networkMode:networkMode,containerDefinitions:containerDefinitions[].{name:name,image:image,portMappings:portMappings,healthCheck:healthCheck,command:command,entryPoint:entryPoint,essential:essential}}' \
+            --output json
+
+          echo "=== RECENT STOPPED TASKS ==="
+          STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --desired-status STOPPED --max-results 10 --query 'taskArns' --output text)
+          if [ -n "$STOPPED" ] && [ "$STOPPED" != "None" ]; then
+            aws ecs describe-tasks \
+              --cluster jrifgh-production \
+              --tasks $STOPPED \
+              --query 'tasks[].{task:taskArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' \
+              --output json
+          else
+            echo "No recently stopped tasks returned."
+          fi
