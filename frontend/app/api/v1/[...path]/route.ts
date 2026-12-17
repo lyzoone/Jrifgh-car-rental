@@ -1,0 +1,84 @@
+import { NextRequest } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type RouteContext = {
+  params: Promise<{ path: string[] }>;
+};
+
+const API_ORIGIN = "https://api.jrifghcar.com";
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "content-length",
+  "host",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+async function proxyRequest(
+  request: NextRequest,
+  context: RouteContext,
+): Promise<Response> {
+  const { path } = await context.params;
+  const target = new URL(
+    `/api/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`,
+    API_ORIGIN,
+  );
+
+  // Forward the browser's first-party session cookies explicitly. This avoids
+  // relying on cross-origin rewrite behavior for admin requests and uploads.
+  const requestHeaders = new Headers(request.headers);
+  for (const name of HOP_BY_HOP_HEADERS) requestHeaders.delete(name);
+  requestHeaders.delete("accept-encoding");
+
+  const method = request.method.toUpperCase();
+  const body =
+    method === "GET" || method === "HEAD"
+      ? undefined
+      : await request.arrayBuffer();
+
+  const upstream = await fetch(target, {
+    method,
+    headers: requestHeaders,
+    body,
+    cache: "no-store",
+    redirect: "manual",
+  });
+
+  const responseHeaders = new Headers();
+  upstream.headers.forEach((value, name) => {
+    if (
+      name.toLowerCase() !== "set-cookie" &&
+      !HOP_BY_HOP_HEADERS.has(name.toLowerCase()) &&
+      name.toLowerCase() !== "content-encoding"
+    ) {
+      responseHeaders.set(name, value);
+    }
+  });
+
+  // Preserve each Set-Cookie header independently (including HttpOnly and
+  // the shared JRIFGH domain cookie) so login/logout work through this proxy.
+  for (const cookie of upstream.headers.getSetCookie()) {
+    responseHeaders.append("set-cookie", cookie);
+  }
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
+}
+
+export const GET = proxyRequest;
+export const HEAD = proxyRequest;
+export const POST = proxyRequest;
+export const PUT = proxyRequest;
+export const PATCH = proxyRequest;
+export const DELETE = proxyRequest;
+export const OPTIONS = proxyRequest;
