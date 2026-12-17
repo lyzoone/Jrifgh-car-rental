@@ -241,6 +241,6 @@ export default function HeroImageManager() {
           )}
         </section>
       </div>
-    </main>
+    </section>
   );
 }
