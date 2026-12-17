@@ -179,15 +179,14 @@ app.include_router(
 # requests are answered before routing, trusted-host checks, or CSRF handling.
 _CORS_ORIGINS = sorted(
     _trusted_origins()
-    | (
-        {
-            "https://jrifghcar.com",
-            "https://www.jrifghcar.com",
-            "https://jrifgh-car-rental.amplify.app",
-        }
-        if settings.environment == "production"
-        else set()
-    )
+    | {
+        # These are the only browser frontends permitted to call the API.
+        # Keep them explicit in every environment so a mis-set ENVIRONMENT
+        # value cannot silently remove the live site's CORS permission.
+        "https://jrifghcar.com",
+        "https://www.jrifghcar.com",
+        "https://jrifgh-car-rental.amplify.app",
+    }
 )
 app = CORSMiddleware(
     app=app,
