@@ -77,6 +77,39 @@ def upload_image(key: str, content: bytes, content_type: str) -> None:
         raise ImageStorageError("The image could not be uploaded to private storage.") from exc
 
 
+def presigned_upload_url(key: str, content_type: str, expires_in: int = 300) -> str:
+    """Create a short-lived private S3 PUT URL for a validated vehicle image key."""
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise ImageStorageError("Only JPEG, PNG, and WebP images are supported.")
+    if not key.startswith("vehicles/") or ".." in key.split("/"):
+        raise ImageStorageError("The image storage path is not allowed.")
+    try:
+        return _s3_client().generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": configured_bucket(),
+                "Key": key,
+                "ContentType": content_type,
+                "ServerSideEncryption": "AES256",
+            },
+            ExpiresIn=expires_in,
+        )
+    except (BotoCoreError, ClientError) as exc:
+        raise ImageStorageError("The upload URL could not be generated.") from exc
+
+
+def read_uploaded_image(key: str) -> tuple[bytes, str]:
+    """Read back a pending upload so the API can verify size and file signature."""
+    if not key.startswith("vehicles/") or ".." in key.split("/"):
+        raise ImageStorageError("The image storage path is not allowed.")
+    try:
+        response = _s3_client().get_object(Bucket=configured_bucket(), Key=key)
+        content = response["Body"].read(MAX_IMAGE_BYTES + 1)
+        return content, response.get("ContentType", "")
+    except (BotoCoreError, ClientError, KeyError) as exc:
+        raise ImageStorageError("The uploaded image could not be verified in private storage.") from exc
+
+
 def presigned_image_url(reference: str, expires_in: int = 3600) -> str:
     key = key_from_reference(reference)
     if key is None:
