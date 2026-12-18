@@ -86,17 +86,43 @@ async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
       headers: { Accept: "application/json", ...(init.headers || {}) },
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "Unknown browser network error";
-    throw new Error(`JRIFGH request could not reach the server: ${reason.slice(0, 180)}`);
+    const reason = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : "Unknown browser network error";
+    throw new Error(
+      `JRIFGH request could not reach the server. Browser detail: ${reason.slice(0, 220)}. The request may not have reached the website proxy.`,
+    );
   }
+
   const responseText = await response.text();
   let result: (T & { detail?: unknown }) | null = null;
   try {
     result = responseText ? JSON.parse(responseText) as T & { detail?: unknown } : null;
-  } catch { result = null; }
+  } catch {
+    result = null;
+  }
+
   if (!response.ok || !result) {
     const detail = typeof result?.detail === "string" ? result.detail : "";
-    throw new Error(detail || `JRIFGH request failed (HTTP ${response.status}).`);
+    const diagnosticHeaders = [
+      ["proxy", response.headers.get("x-jrifgh-proxy-reached")],
+      ["failure-stage", response.headers.get("x-jrifgh-failure-stage")],
+      ["upstream", response.headers.get("x-jrifgh-upstream-status")],
+      ["server", response.headers.get("x-jrifgh-upstream-server")],
+      ["via", response.headers.get("x-jrifgh-upstream-via")],
+      ["cache", response.headers.get("x-jrifgh-upstream-x-cache")],
+      ["edge-error", response.headers.get("x-jrifgh-upstream-x-amzn-errortype")],
+    ]
+      .filter((entry): entry is [string, string] => Boolean(entry[1]))
+      .map(([name, value]) => `${name}=${value}`);
+    const bodyHint = responseText && !detail ? responseText.slice(0, 220) : "";
+    const diagnostics = [
+      ...diagnosticHeaders,
+      bodyHint ? `response=${bodyHint}` : "",
+    ].filter(Boolean).join("; ");
+    throw new Error(
+      detail || `JRIFGH request failed (HTTP ${response.status}). ${diagnostics}`,
+    );
   }
   return result;
 }
