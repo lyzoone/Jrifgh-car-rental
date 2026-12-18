@@ -76,6 +76,33 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
+function uploadVehiclePhotoRequest(url: string, body: FormData): Promise<{ id?: string; image_url?: string; detail?: unknown }> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", url, true);
+    request.timeout = 120000;
+    request.withCredentials = true;
+    request.setRequestHeader("Accept", "application/json");
+    request.onload = () => {
+      const responseText = request.responseText || "";
+      let result: { id?: string; image_url?: string; detail?: unknown } = {};
+      try { result = JSON.parse(responseText) as typeof result; } catch {}
+      if (request.status < 200 || request.status >= 300 || !result.id) {
+        const detail = typeof result.detail === "string" ? result.detail : responseText.trim();
+        reject(new Error(detail
+          ? `Vehicle photo upload failed (HTTP ${request.status}): ${detail.slice(0, 300)}`
+          : `Vehicle photo upload failed (HTTP ${request.status}).`));
+        return;
+      }
+      resolve(result);
+    };
+    request.onerror = () => reject(new Error("Browser network error: the upload connection could not be established."));
+    request.ontimeout = () => reject(new Error("Upload timed out after 2 minutes; the server did not confirm the photo."));
+    request.onabort = () => reject(new Error("Upload was interrupted before the server confirmed the photo."));
+    request.send(body);
+  });
+}
+
 async function prepareVehiclePhoto(file: File): Promise<File> {
   const maxUploadBytes = 3.5 * 1024 * 1024;
   if (file.size <= maxUploadBytes) return file;
@@ -228,31 +255,10 @@ export default function AdminVehiclesPage() {
       uploadForm.append("is_primary", "true");
 
       uploadStage = "sending the image through the JRIFGH admin connection";
-      const uploadResponse = await fetch(
+      const uploadResult = await uploadVehiclePhotoRequest(
         `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
-        {
-          method: "POST",
-          credentials: "same-origin",
-          body: uploadForm,
-          cache: "no-store",
-        },
+        uploadForm,
       );
-      const uploadText = await uploadResponse.text();
-      let uploadResult: { id?: string; image_url?: string; detail?: unknown } = {};
-      try {
-        uploadResult = JSON.parse(uploadText) as typeof uploadResult;
-      } catch {
-        // Keep a readable message if the API did not return JSON.
-      }
-      if (!uploadResponse.ok || !uploadResult.id) {
-        const detail =
-          typeof uploadResult.detail === "string" ? uploadResult.detail : uploadText.trim();
-        throw new Error(
-          detail
-            ? `Vehicle photo upload failed (HTTP ${uploadResponse.status}): ${detail.slice(0, 300)}`
-            : `Vehicle photo upload failed (HTTP ${uploadResponse.status}).`,
-        );
-      }
 
       await loadVehicles();
       setNotice(`Photo uploaded to S3 and attached to ${vehicle.name} successfully.`);
