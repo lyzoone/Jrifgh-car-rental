@@ -209,7 +209,6 @@ export default function AdminVehiclesPage() {
         method: "PUT",
         headers: {
           "Content-Type": contentType,
-          "x-amz-server-side-encryption": "AES256",
         },
         body: file,
       });
