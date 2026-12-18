@@ -178,53 +178,35 @@ export default function AdminVehiclesPage() {
       // Ask the authenticated backend for a short-lived S3 PUT URL.
       // Only this small request passes through Amplify; image bytes go
       // directly from the browser to S3, avoiding proxy/body-size failures.
-      const urlForm = new FormData();
-      urlForm.append("content_type", contentType);
-      urlForm.append("file_size", String(file.size));
+      // Send the image to the authenticated JRIFGH API. The backend writes
+      // it to S3, avoiding browser-to-S3 CORS and network restrictions.
+      const uploadForm = new FormData();
+      uploadForm.append("file", file);
 
-      uploadStage = "requesting a signed upload URL from JRIFGH";
-      const urlResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+      uploadStage = "sending the image through JRIFGH to S3";
+      const uploadResponse = await fetch(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/store-in-s3`,
         {
           method: "POST",
           credentials: "same-origin",
-          body: urlForm,
+          body: uploadForm,
           cache: "no-store",
         },
       );
-      const urlText = await urlResponse.text();
-      let urlResult: { upload_url?: string; key?: string; detail?: unknown } = {};
+      const uploadText = await uploadResponse.text();
+      let uploadResult: { key?: string; detail?: unknown } = {};
       try {
-        urlResult = JSON.parse(urlText) as typeof urlResult;
+        uploadResult = JSON.parse(uploadText) as typeof uploadResult;
       } catch {
         // Keep a readable message if the API did not return JSON.
       }
-      if (!urlResponse.ok || !urlResult.upload_url || !urlResult.key) {
+      if (!uploadResponse.ok || !uploadResult.key) {
         const detail =
-          typeof urlResult.detail === "string" ? urlResult.detail : urlText.trim();
+          typeof uploadResult.detail === "string" ? uploadResult.detail : uploadText.trim();
         throw new Error(
           detail
-            ? `Could not prepare S3 upload (HTTP ${urlResponse.status}): ${detail.slice(0, 300)}`
-            : `Could not prepare S3 upload (HTTP ${urlResponse.status}).`,
-        );
-      }
-
-      // Transfer the file directly to the private S3 bucket using its
-      // short-lived signed URL. Do not call finalize-upload: Phase 1 stores
-      // the object only and deliberately creates no VehiclePhoto row.
-      uploadStage = "transferring the image directly to S3 (check S3 CORS/network if this fails)";
-      const s3Response = await fetch(urlResult.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: file,
-        cache: "no-store",
-      });
-      if (!s3Response.ok) {
-        const detail = await s3Response.text().catch(() => "");
-        throw new Error(
-          detail
-            ? `S3 upload failed (HTTP ${s3Response.status}): ${detail.slice(0, 250)}`
-            : `S3 upload failed (HTTP ${s3Response.status}).`,
+            ? `S3 upload failed (HTTP ${uploadResponse.status}): ${detail.slice(0, 300)}`
+            : `S3 upload failed (HTTP ${uploadResponse.status}).`,
         );
       }
 
