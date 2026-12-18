@@ -194,10 +194,15 @@ export default function AdminVehiclesPage() {
       );
       const uploadResult = await uploadResponse.json().catch(() => null);
       if (!uploadResponse.ok) {
-        throw new Error(
+        const responseText = await uploadResponse.clone().text().catch(() => "");
+        const serverDetail =
           typeof uploadResult?.detail === "string"
             ? uploadResult.detail
-            : `Photo upload failed (HTTP ${uploadResponse.status}).`,
+            : responseText.trim();
+        throw new Error(
+          serverDetail
+            ? `Photo upload failed (HTTP ${uploadResponse.status}): ${serverDetail.slice(0, 500)}`
+            : `Photo upload failed (HTTP ${uploadResponse.status}); the server returned no error details.`,
         );
       }
 
