@@ -76,54 +76,30 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> {
+async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
-      method: "POST",
+      ...init,
       credentials: "same-origin",
-      headers: { Accept: "application/json" },
-      body,
       cache: "no-store",
+      headers: { Accept: "application/json", ...(init.headers || {}) },
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "The browser did not provide further details.";
-    throw new Error(
-      `Upload connection failed before JRIFGH received a server response. Browser detail: ${reason.slice(0, 160)}. Check Fleet Inventory before trying again; the save result is unconfirmed.`,
-    );
+    const reason = error instanceof Error ? error.message : "Unknown browser network error";
+    throw new Error(`JRIFGH request could not reach the server: ${reason.slice(0, 180)}`);
   }
   const responseText = await response.text();
   let result: (T & { detail?: unknown }) | null = null;
   try {
     result = responseText ? JSON.parse(responseText) as T & { detail?: unknown } : null;
-  } catch {
-    result = null;
-  }
+  } catch { result = null; }
   if (!response.ok || !result) {
     const detail = typeof result?.detail === "string" ? result.detail : "";
-    const proxyReached = response.headers.get("x-jrifgh-proxy-reached");
-    const upstreamStatus = response.headers.get("x-jrifgh-upstream-status");
-    const upstreamServer = response.headers.get("x-jrifgh-upstream-server");
-    const upstreamVia = response.headers.get("x-jrifgh-upstream-via");
-    const upstreamCache = response.headers.get("x-jrifgh-upstream-x-cache");
-    const upstreamError = response.headers.get("x-jrifgh-upstream-x-amzn-errortype");
-    const failureStage = response.headers.get("x-jrifgh-failure-stage");
-    const bodyHint = responseText && !detail ? responseText.slice(0, 240) : "";
-    const diagnostics = [
-      proxyReached ? "proxy=reached" : "proxy=not-confirmed",
-      failureStage ? `failure-stage=${failureStage}` : "",
-      upstreamStatus ? `upstream=${upstreamStatus}` : "",
-      upstreamServer ? `server=${upstreamServer}` : "",
-      upstreamVia ? `via=${upstreamVia}` : "",
-      upstreamCache ? `cache=${upstreamCache}` : "",
-      upstreamError ? `edge=${upstreamError}` : "",
-      bodyHint ? `response=${bodyHint}` : "",
-    ].filter(Boolean).join("; ");
-    throw new Error(detail || `JRIFGH photo request failed (HTTP ${response.status}). ${diagnostics}`);
+    throw new Error(detail || `JRIFGH request failed (HTTP ${response.status}).`);
   }
   return result;
 }
-
 
 async function prepareVehiclePhoto(file: File): Promise<File> {
   const maxUploadBytes = 3.5 * 1024 * 1024;
@@ -269,6 +245,7 @@ export default function AdminVehiclesPage() {
       setSaving(false);
       return;
     }
+
     const payload = {
       name: form.name.trim(),
       brand: form.brand.trim(),
@@ -285,31 +262,77 @@ export default function AdminVehiclesPage() {
       availability_status: form.availability_status,
     };
 
+    let createdVehicle: Vehicle | null = null;
+    let photoAttached = false;
     try {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) throw new Error("Please choose a JPEG, PNG, or WebP image.");
-      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) throw new Error("Please choose an image smaller than 20 MB.");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) {
+        throw new Error("Please choose a JPEG, PNG, or WebP image.");
+      }
+      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) {
+        throw new Error("Please choose an image smaller than 20 MB.");
+      }
+
+      // One Save action: create the vehicle, upload its selected photo directly
+      // to private S3, then attach the photo. Image bytes bypass the Amplify proxy.
       const uploadFile = await prepareVehiclePhoto(selectedPhoto);
-      const createForm = new FormData();
-      createForm.append("data_json", JSON.stringify(payload));
-      createForm.append("file", uploadFile);
-      createForm.append("alt_text", payload.name + " vehicle photo");
-      createForm.append("display_order", "0");
-      createForm.append("is_primary", "true");
-      const created = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
-      // The create response contains the stable private s3:// reference.
-      // Reload inventory so the backend can return a short-lived, browser-usable
-      // presigned image URL before the new vehicle is shown in the admin fleet.
+      createdVehicle = await requestApi<Vehicle>("/api/v1/admin/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const uploadRequest = new FormData();
+      uploadRequest.append("content_type", uploadFile.type);
+      uploadRequest.append("file_size", String(uploadFile.size));
+      const uploadPlan = await requestApi<{ upload_url: string; key: string; content_type: string }>(
+        `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/upload-url`,
+        { method: "POST", body: uploadRequest },
+      );
+
+      const s3Response = await fetch(uploadPlan.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": uploadPlan.content_type },
+        body: uploadFile,
+      });
+      if (!s3Response.ok) {
+        throw new Error(`Private photo storage rejected the upload (HTTP ${s3Response.status}).`);
+      }
+
+      const finalizeRequest = new FormData();
+      finalizeRequest.append("key", uploadPlan.key);
+      finalizeRequest.append("content_type", uploadPlan.content_type);
+      finalizeRequest.append("alt_text", `${payload.name} vehicle photo`);
+      finalizeRequest.append("display_order", "0");
+      finalizeRequest.append("is_primary", "true");
+      await requestApi(
+        `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/finalize-upload`,
+        { method: "POST", body: finalizeRequest },
+      );
+      photoAttached = true;
+
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
       setSelectedPhoto(null);
       setShowForm(false);
       setNotice(
         inventoryRefreshed
-          ? `${created.name} and its primary photo were saved and loaded into your fleet.`
-          : `${created.name} and its photo were saved, but the fleet could not refresh. Use Refresh inventory before making another vehicle.`,
+          ? `${createdVehicle.name} and its primary photo were saved and loaded into your fleet.`
+          : `${createdVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Vehicle could not be saved.");
+      let message = err instanceof Error ? err.message : "Vehicle could not be saved.";
+      if (createdVehicle && !photoAttached) {
+        try {
+          await requestApi(
+            `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}`,
+            { method: "DELETE" },
+          );
+          await loadVehicles();
+        } catch {
+          message += " JRIFGH could not automatically remove the incomplete vehicle; check Fleet Inventory before retrying.";
+        }
+      }
+      setError(message);
     } finally {
       setSaving(false);
     }
