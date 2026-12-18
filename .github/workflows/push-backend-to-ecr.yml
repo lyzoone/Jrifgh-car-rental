@@ -91,6 +91,43 @@ jobs:
             --output text)
           echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
 
+      - name: Run database migrations before deploying the new backend
+        if: "!startsWith(github.event.head_commit.message, 'diag:')"
+        shell: bash
+        run: |
+          set -euo pipefail
+          NETWORK_CONFIG=$(aws ecs describe-services \
+            --cluster jrifgh-production \
+            --services jrifgh-backend-service \
+            --query 'services[0].networkConfiguration' \
+            --output json)
+          MIGRATION_TASK=$(aws ecs run-task \
+            --cluster jrifgh-production \
+            --launch-type FARGATE \
+            --task-definition "${{ steps.register-task.outputs.TASK_DEF_ARN }}" \
+            --network-configuration "$NETWORK_CONFIG" \
+            --overrides '{"containerOverrides":[{"name":"jrifgh-backend","command":["alembic","upgrade","head"]}]}' \
+            --query 'tasks[0].taskArn' \
+            --output text)
+          if [ -z "$MIGRATION_TASK" ] || [ "$MIGRATION_TASK" = "None" ]; then
+            echo "Could not start the production database migration task."
+            exit 1
+          fi
+          aws ecs wait tasks-stopped --cluster jrifgh-production --tasks "$MIGRATION_TASK"
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster jrifgh-production \
+            --tasks "$MIGRATION_TASK" \
+            --query 'tasks[0].containers[?name==`jrifgh-backend`].exitCode | [0]' \
+            --output text)
+          aws ecs describe-tasks --cluster jrifgh-production --tasks "$MIGRATION_TASK" \
+            --query 'tasks[0].{lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' \
+            --output json
+          if [ "$EXIT_CODE" != "0" ]; then
+            echo "Production database migration failed; the new backend will not be deployed."
+            exit 1
+          fi
+          echo "Production database migrations completed successfully."
+
       - name: Deploy to ECS service
         if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
