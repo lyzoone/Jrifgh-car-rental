@@ -175,21 +175,21 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Send the image directly to the backend API, bypassing the Amplify Next.js proxy.
-      // The shared .jrifghcar.com api_access_token cookie authenticates this cross-subdomain request.
+      // Use the same-origin API proxy as the rest of the admin dashboard.
+      // This forwards the working first-party admin session cookie to the backend,
+      // avoiding Safari/iOS cross-subdomain cookie delivery issues.
       const uploadForm = new FormData();
       uploadForm.append("file", file);
       uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
       uploadForm.append("display_order", "0");
       uploadForm.append("is_primary", "true");
 
-      uploadStage = "sending the image directly to the JRIFGH backend";
+      uploadStage = "sending the image through the JRIFGH admin connection";
       const uploadResponse = await fetch(
-        `https://api.jrifghcar.com/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
         {
           method: "POST",
-          credentials: "include",
-          mode: "cors",
+          credentials: "same-origin",
           body: uploadForm,
           cache: "no-store",
         },
