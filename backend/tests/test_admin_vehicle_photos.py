@@ -278,7 +278,7 @@ def test_admin_can_create_vehicle_and_primary_photo_in_one_request(
     response = admin_client.post(
         "/api/v1/admin/vehicles/with-photo",
         data={"data_json": json.dumps(payload), "alt_text": "Duster front"},
-        files={"file": ("duster.jpg", b"\\xff\\xd8\\xffphoto-bytes", "image/jpeg")},
+        files={"file": ("duster.jpg", bytes([0xFF, 0xD8, 0xFF]) + b"photo-bytes", "image/jpeg")},
     )
 
     assert response.status_code == 201, response.text
