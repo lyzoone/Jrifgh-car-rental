@@ -263,6 +263,7 @@ export default function AdminVehiclesPage() {
     };
 
     let createdVehicle: Vehicle | null = null;
+    let pendingUploadKey: string | null = null;
     let photoAttached = false;
     try {
       if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) {
@@ -288,6 +289,7 @@ export default function AdminVehiclesPage() {
         `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/upload-url`,
         { method: "POST", body: uploadRequest },
       );
+      pendingUploadKey = uploadPlan.key;
 
       const s3Response = await fetch(uploadPlan.upload_url, {
         method: "PUT",
@@ -309,6 +311,7 @@ export default function AdminVehiclesPage() {
         { method: "POST", body: finalizeRequest },
       );
       photoAttached = true;
+      pendingUploadKey = null;
 
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
@@ -322,6 +325,18 @@ export default function AdminVehiclesPage() {
     } catch (err) {
       let message = err instanceof Error ? err.message : "Vehicle could not be saved.";
       if (createdVehicle && !photoAttached) {
+        if (pendingUploadKey) {
+          try {
+            const cleanup = new FormData();
+            cleanup.append("key", pendingUploadKey);
+            await requestApi(
+              `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/pending-upload`,
+              { method: "DELETE", body: cleanup },
+            );
+          } catch {
+            message += " The temporary photo could not be removed automatically.";
+          }
+        }
         try {
           await requestApi(
             `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}`,
@@ -366,7 +381,7 @@ export default function AdminVehiclesPage() {
         {showForm && (
           <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
             <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a vehicle</h2>
-            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and choose its first photo. The vehicle and photo are saved together in one secure request. The daily rate is in MAD.</p>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and select its first photo. One Save action adds the vehicle and attaches its photo securely. The daily rate is in MAD.</p>
             <form onSubmit={handleSubmit}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
                 <label style={labelStyle}>Fleet display name<input required maxLength={100} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Dacia Duster" style={fieldStyle} /></label>
