@@ -198,7 +198,10 @@ export default function AdminVehiclesPage() {
       const data: Vehicle[] = await response.json();
       setVehicles(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load vehicles.");
+      const reason = err instanceof Error ? err.message : "Unknown browser network error";
+      setError(
+        `Vehicle inventory request failed before a server response. Browser detail: ${reason.slice(0, 160)}. This is the fleet-list request, not the photo-save request.`,
+      );
     } finally {
       setLoading(false);
     }
