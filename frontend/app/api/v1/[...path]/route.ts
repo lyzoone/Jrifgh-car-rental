@@ -66,6 +66,8 @@ async function proxyRequest(
   });
 
   const responseHeaders = new Headers();
+  // Temporary routing marker: proves whether this Next.js proxy handled the request.
+  responseHeaders.set("x-jrifgh-proxy-reached", "yes");
   upstream.headers.forEach((value, name) => {
     if (
       name.toLowerCase() !== "set-cookie" &&
