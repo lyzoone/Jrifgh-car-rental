@@ -276,17 +276,7 @@ export default function AdminVehiclesPage() {
       createForm.append("alt_text", payload.name + " vehicle photo");
       createForm.append("display_order", "0");
       createForm.append("is_primary", "true");
-      const response = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        const detail = result?.detail;
-        throw new Error(
-          typeof detail === "string"
-            ? detail
-            : `Vehicle could not be saved (HTTP ${response.status}). Check the required fields and try again.`,
-        );
-      }
-      const created: Vehicle = await response.json();
+      const created = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
       setVehicles((previous) => [...previous, created].sort((a, b) => a.name.localeCompare(b.name)));
       setForm(emptyForm);
       setSelectedPhoto(null);
@@ -327,7 +317,7 @@ export default function AdminVehiclesPage() {
         {showForm && (
           <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
             <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a vehicle</h2>
-            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle's real details. The daily rate is in MAD. A matching local photo will be selected automatically when available.</p>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and choose its first photo. The vehicle and photo are saved together in one secure request. The daily rate is in MAD.</p>
             <form onSubmit={handleSubmit}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
                 <label style={labelStyle}>Fleet display name<input required maxLength={100} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Dacia Duster" style={fieldStyle} /></label>
