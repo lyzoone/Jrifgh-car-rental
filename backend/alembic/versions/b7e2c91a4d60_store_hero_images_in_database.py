@@ -1,13 +1,13 @@
 """Store homepage hero image bytes in PostgreSQL.
 
 Revision ID: b7e2c91a4d60
-Revises: c8d4a7e19b20
+Revises: d7a9c2e5f810
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "b7e2c91a4d60"
-down_revision = "c8d4a7e19b20"
+down_revision = "d7a9c2e5f810"
 branch_labels = None
 depends_on = None
 
