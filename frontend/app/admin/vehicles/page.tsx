@@ -300,105 +300,21 @@ export default function AdminVehiclesPage() {
         throw new Error("Please choose an image smaller than 20 MB.");
       }
 
-      // Keep the one-click form, but never send image bytes through Amplify.
-      // Create the vehicle with a small JSON request, upload the photo directly
-      // to private S3 with a short-lived presigned URL, then attach it via API.
+      // Compress large photos, then send the vehicle and image together to
+      // FastAPI. The backend writes the image to private S3 using its ECS role;
+      // the browser never connects to S3 directly.
       const uploadFile = await prepareVehiclePhoto(selectedPhoto);
+      const uploadForm = new FormData();
+      uploadForm.append("data_json", JSON.stringify(payload));
+      uploadForm.append("file", uploadFile, uploadFile.name);
+      uploadForm.append("alt_text", `${payload.name} vehicle photo`);
+      uploadForm.append("display_order", "0");
+      uploadForm.append("is_primary", "true");
+
       const savedVehicle = await requestApi<Vehicle>(
-        "/api/v1/admin/vehicles",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+        "/api/v1/admin/vehicles/with-photo",
+        { method: "POST", body: uploadForm },
       );
-
-      let finalizeStarted = false;
-      try {
-        const uploadForm = new FormData();
-        uploadForm.append("content_type", uploadFile.type);
-        uploadForm.append("file_size", String(uploadFile.size));
-        const uploadTicket = await requestApi<{
-          upload_url: string;
-          key: string;
-          content_type: string;
-        }>(
-          `/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}/photos/upload-url`,
-          { method: "POST", body: uploadForm },
-        );
-
-        let s3Response: Response;
-        try {
-          s3Response = await fetch(uploadTicket.upload_url, {
-            method: "PUT",
-            headers: { "Content-Type": uploadTicket.content_type },
-            body: uploadFile,
-          });
-        } catch (error) {
-          const reason = error instanceof Error
-            ? `${error.name}: ${error.message}`
-            : "Unknown browser network error";
-          throw new Error(
-            `The vehicle details were created, but the browser could not upload the image directly to private S3. This is usually an S3 CORS or network restriction. ${reason.slice(0, 180)}.`,
-          );
-        }
-        if (!s3Response.ok) {
-          throw new Error(
-            `The vehicle details were created, but private S3 rejected the image upload (HTTP ${s3Response.status}). Check the S3 upload permission and bucket CORS settings.`,
-          );
-        }
-
-        const finalizeForm = new FormData();
-        finalizeForm.append("key", uploadTicket.key);
-        finalizeForm.append("content_type", uploadTicket.content_type);
-        finalizeForm.append("alt_text", `${payload.name} vehicle photo`);
-        finalizeForm.append("display_order", "0");
-        finalizeForm.append("is_primary", "true");
-        finalizeStarted = true;
-        await requestApi(
-          `/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}/photos/finalize-upload`,
-          { method: "POST", body: finalizeForm },
-        );
-      } catch (photoError) {
-        // If finalization may have reached the API, check whether it committed
-        // before attempting to remove the newly created vehicle.
-        if (finalizeStarted) {
-          try {
-            const photos = await requestApi<Array<{ id: string }>>(
-              `/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}/photos`,
-            );
-            if (photos.length > 0) {
-              const inventoryRefreshed = await loadVehicles();
-              setForm(emptyForm);
-              setSelectedPhoto(null);
-              setShowForm(false);
-              setNotice(
-                inventoryRefreshed
-                  ? `${savedVehicle.name} and its primary photo were saved and loaded into your fleet.`
-                  : `${savedVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
-              );
-              return;
-            }
-          } catch {
-            // Preserve the original upload/finalization error below.
-          }
-        }
-
-        let cleanupMessage = "";
-        try {
-          await requestApi(
-            `/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}`,
-            { method: "DELETE" },
-          );
-          cleanupMessage = " The incomplete vehicle record was removed.";
-        } catch {
-          cleanupMessage = ` The vehicle record (${savedVehicle.id}) could not be automatically removed; it may remain without a photo.`;
-        }
-        const reason = photoError instanceof Error
-          ? photoError.message
-          : "Unknown image upload error.";
-        throw new Error(`${reason}${cleanupMessage}`);
-      }
 
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
