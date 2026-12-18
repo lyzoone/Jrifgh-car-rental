@@ -76,6 +76,46 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
+async function prepareVehiclePhoto(file: File): Promise<File> {
+  const maxUploadBytes = 3.5 * 1024 * 1024;
+  if (file.size <= maxUploadBytes) return file;
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await image.decode();
+
+    const maxDimension = 2200;
+    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Your browser could not prepare this photo for upload.");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    for (const quality of [0.86, 0.78, 0.7, 0.62, 0.55]) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      if (blob && blob.size <= maxUploadBytes) {
+        const baseName = file.name.replace(/\\.[^.]+$/, "") || "vehicle-photo";
+        return new File([blob], `${baseName}.jpg`, {
+          type: "image/jpeg",
+          lastModified: Date.now(),
+        });
+      }
+    }
+    throw new Error("This photo is still too large after compression. Please choose a smaller image.");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export default function AdminVehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [form, setForm] = useState<VehicleForm>(emptyForm);
@@ -163,7 +203,7 @@ export default function AdminVehiclesPage() {
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     let uploadStage = "preparing the upload";
     setError("");
-    setNotice(`Uploading ${file.name} to JRIFGH storage...`);
+    setNotice(`Preparing ${file.name} for secure upload...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
@@ -171,15 +211,18 @@ export default function AdminVehiclesPage() {
       if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
         throw new Error("Please choose a JPEG, PNG, or WebP image.");
       }
-      if (file.size < 1 || file.size > 8 * 1024 * 1024) {
-        throw new Error("The image must be smaller than 8 MB.");
+      if (file.size < 1 || file.size > 20 * 1024 * 1024) {
+        throw new Error("Please choose an image smaller than 20 MB.");
       }
 
+      // Amplify Hosting accepts requests up to 6 MB. Compress large iPad/camera
+      // photos in the browser so the multipart request stays safely below that limit.
+      const uploadFile = await prepareVehiclePhoto(file);
+
       // Use the same-origin API proxy as the rest of the admin dashboard.
-      // This forwards the working first-party admin session cookie to the backend,
-      // avoiding Safari/iOS cross-subdomain cookie delivery issues.
+      // This forwards the first-party admin session cookie to the backend.
       const uploadForm = new FormData();
-      uploadForm.append("file", file);
+      uploadForm.append("file", uploadFile);
       uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
       uploadForm.append("display_order", "0");
       uploadForm.append("is_primary", "true");
