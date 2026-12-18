@@ -76,12 +76,10 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-async function postVehicleMultipart<T>(path: string, body: FormData): Promise<T> {
-  // Send the multipart upload straight to the API. This avoids buffering and
-  // forwarding the entire photo through Amplify's Next.js server runtime.
-  const response = await fetch(`https://api.jrifghcar.com${path}`, {
+async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> {
+  const response = await fetch(url, {
     method: "POST",
-    credentials: "include",
+    credentials: "same-origin",
     headers: { Accept: "application/json" },
     body,
     cache: "no-store",
