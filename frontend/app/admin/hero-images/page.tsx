@@ -25,7 +25,18 @@ export default function AdminHeroImagesPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {\n    let active = true;\n    fetch("/api/v1/admin/hero-images", { credentials: "same-origin", cache: "no-store" })\n      .then(async response => {\n        if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Please sign in as an administrator." : `Could not load hero images (HTTP ${response.status}).`);\n        return response.json();\n      })\n      .then(data => { if (active) setImages(data); })\n      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load hero images."); })\n      .finally(() => { if (active) setLoading(false); });\n    return () => { active = false; };\n  }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/admin/hero-images", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Please sign in as an administrator." : `Could not load hero images (HTTP ${response.status}).`);
+        return response.json();
+      })
+      .then(data => { if (active) setImages(data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load hero images."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
