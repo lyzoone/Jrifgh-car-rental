@@ -54,13 +54,20 @@ async function proxyRequest(
   const method = request.method.toUpperCase();
   let body: BodyInit | undefined;
   if (method !== "GET" && method !== "HEAD") {
-    if (
-      method === "POST" &&
+    const isVehiclePhotoUpload =
       path.length >= 5 &&
       path[0] === "admin" &&
       path[1] === "vehicles" &&
       path[path.length - 2] === "photos" &&
-      path[path.length - 1] === "upload" &&
+      path[path.length - 1] === "upload";
+    const isVehicleCreateWithPhoto =
+      path.length === 3 &&
+      path[0] === "admin" &&
+      path[1] === "vehicles" &&
+      path[2] === "with-photo";
+    if (
+      method === "POST" &&
+      (isVehiclePhotoUpload || isVehicleCreateWithPhoto) &&
       request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
     ) {
       // Rebuild multipart data at the server boundary so the browser sends only
