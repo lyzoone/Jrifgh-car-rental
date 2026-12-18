@@ -45,10 +45,13 @@ export default function TermsAndConditionsPage() {
           <article className="benefit">
             <h3>4. Rental charges and payment</h3>
             <p>
-              The rental price, any deposit or security amount, accepted payment
-              methods, and any additional charges will be communicated and agreed
-              before the rental is confirmed. Do not rely on placeholder prices or
-              estimates displayed during website development.
+              Before confirmation, JRIFGH will disclose the agreed rental price,
+              payment method, any security deposit and its release conditions,
+              mileage allowance and excess-mileage charges (if any), fuel-return
+              requirements, and any other applicable fee. These details must be
+              recorded in the booking confirmation or rental agreement. No
+              deposit amount, mileage limit, or additional fee is established by
+              this general page.
             </p>
           </article>
 
@@ -106,10 +109,12 @@ export default function TermsAndConditionsPage() {
         </div>
 
         <p style={{ marginTop: "32px", color: "#66737b", fontSize: "13px", lineHeight: 1.8 }}>
-          Important: This is a preliminary website draft, not a finalized rental
-          contract or legal advice. JRIFGH must review and complete these terms
-          with its actual rental policies and obtain appropriate legal review
-          under applicable Moroccan law before publishing them for customers.
+          Important: This is a website summary and does not replace the
+          customer-specific rental agreement. JRIFGH must ensure that the
+          confirmed price, deposit, mileage, fuel, insurance, excess, and
+          cancellation terms are supplied before the customer agrees. The
+          complete terms should be reviewed for compliance with applicable
+          Moroccan law before publication.
         </p>
       </section>
     </main>

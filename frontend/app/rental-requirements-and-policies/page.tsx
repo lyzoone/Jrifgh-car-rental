@@ -43,10 +43,14 @@ export default function RentalRequirementsPage() {
           <article className="benefit">
             <h3>4. Payment and security deposit</h3>
             <p>
-              The rental price, accepted payment methods, and any required
-              security deposit must be communicated before the reservation is
-              confirmed. Deposit amount, payment timing, and refund conditions
-              are subject to JRIFGH's confirmed rental terms.
+              Before a reservation is confirmed, JRIFGH must tell the customer
+              whether a security deposit is required, the exact amount, how it
+              will be collected, which payment methods are accepted, and when
+              and how it will be released after the vehicle is returned. Any
+              deduction must be explained and supported by the rental agreement
+              and the vehicle return inspection. The amount and payment method
+              must be confirmed in writing for each booking; this website does
+              not set a deposit amount.
             </p>
           </article>
 
@@ -74,11 +78,16 @@ export default function RentalRequirementsPage() {
           <article className="benefit">
             <h3>7. Mileage, fuel, and travel areas</h3>
             <p>
-              Any mileage limits, fuel-return requirements, and restrictions
-              on travel areas must be stated in the customer's rental offer
-              and agreement before booking. Customers should check these
-              conditions with JRIFGH if they plan to travel outside the
-              agreed area.
+              The booking confirmation or rental agreement must state whether
+              the rental includes unlimited or limited mileage, the included
+              distance if limited, the charge for any excess distance, and
+              how mileage is measured. It must also state the vehicle's fuel
+              level at pickup and the required fuel level at return, together
+              with any agreed refuelling charge or service fee. Customers
+              should compare the recorded odometer and fuel level at pickup
+              and return and keep the signed inspection record. No mileage
+              allowance or fuel fee is created by this general policy; the
+              actual terms must be disclosed before the customer agrees.
             </p>
           </article>
 
@@ -96,12 +105,19 @@ export default function RentalRequirementsPage() {
           <article className="benefit">
             <h3>9. Accidents, damage, and breakdowns</h3>
             <p>
-              Customers must promptly contact JRIFGH if the vehicle is
-              damaged, involved in an accident, stolen, or has a mechanical
-              problem. Follow the instructions provided by JRIFGH and the
-              relevant authorities. Do not arrange repairs or admit liability
-              on behalf of JRIFGH without authorisation, except where required
-              for immediate safety or by law.
+              Customers must promptly contact JRIFGH and the relevant
+              authorities after an accident, theft, damage, or breakdown and
+              follow the lawful instructions they receive. The rental offer
+              must identify the insurance cover that actually applies, any
+              excess or deductible payable by the customer, important
+              exclusions, who is authorised to drive, and the steps for
+              reporting an incident. Insurance coverage must never be assumed
+              from this summary: customers should read the specific coverage
+              and exclusions supplied for their vehicle and booking. Do not
+              arrange repairs or admit liability on behalf of JRIFGH without
+              authorisation, except where required for immediate safety or by
+              law. The vehicle condition and pre-existing damage should be
+              recorded at pickup and return.
             </p>
           </article>
 
@@ -116,11 +132,11 @@ export default function RentalRequirementsPage() {
         </div>
 
         <p style={{ marginTop: "32px", color: "#66737b", fontSize: "13px", lineHeight: 1.8 }}>
-          Important: This is a preliminary policy draft. JRIFGH must confirm
-          its actual minimum driver age, licence and document rules, deposit,
-          payment methods, mileage, fuel, travel-area, and return conditions
-          before publication. The final requirements must match the rental
-          agreement and applicable Moroccan law.
+          Important: This page explains the subjects customers must be told
+          about; it does not invent a deposit amount, mileage allowance, fuel
+          charge, insurance benefit, or excess. JRIFGH must complete each
+          booking's actual commercial terms and ensure they match the signed
+          rental agreement and applicable Moroccan law before publication.
         </p>
       </section>
     </main>
