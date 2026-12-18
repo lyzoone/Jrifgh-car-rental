@@ -172,7 +172,7 @@ async function prepareVehiclePhoto(file: File): Promise<File> {
     for (const quality of [0.86, 0.78, 0.7, 0.62, 0.55]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size <= maxUploadBytes) {
-        const baseName = file.name.replace(/\\.[^.]+$/, "") || "vehicle-photo";
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "vehicle-photo";
         return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
