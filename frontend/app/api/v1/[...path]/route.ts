@@ -70,15 +70,10 @@ async function proxyRequest(
       (isVehiclePhotoUpload || isVehicleCreateWithPhoto) &&
       request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
     ) {
-      // Rebuild multipart data at the server boundary so the browser sends only
-      // one same-origin request and the backend performs the S3 PutObject.
-      const incomingForm = await request.formData();
-      const forwardedForm = new FormData();
-      for (const [name, value] of incomingForm.entries()) {
-        forwardedForm.append(name, value);
-      }
-      requestHeaders.delete("content-type");
-      body = forwardedForm;
+      // Forward the original multipart bytes unchanged. The browser's
+      // Content-Type includes its boundary; preserving both avoids parsing and
+      // rebuilding the upload in the Amplify-hosted Next.js runtime.
+      body = await request.arrayBuffer();
     } else {
       body = await request.arrayBuffer();
     }
