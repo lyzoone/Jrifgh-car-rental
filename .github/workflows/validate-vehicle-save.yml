@@ -32,6 +32,45 @@ jobs:
         working-directory: backend
         run: python -m compileall -q app alembic
 
+  backend-tests:
+    name: Backend tests with PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jrifgh_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jrifgh_test_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/jrifgh_test_db
+      ENVIRONMENT: testing
+      JWT_SECRET_KEY: ci-only-test-secret-key-with-more-than-sixty-four-characters-never-used-in-production
+      PUBLIC_APP_URL: https://www.jrifghcar.com
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install backend and test dependencies
+        working-directory: backend
+        run: python -m pip install -r requirements.txt pytest httpx
+      - name: Apply database migrations to the isolated test database
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Run backend test suite
+        working-directory: backend
+        run: pytest -q
+
   frontend:
     name: Vehicle save lint and production build
     runs-on: ubuntu-latest
