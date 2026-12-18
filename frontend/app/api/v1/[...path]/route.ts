@@ -70,7 +70,7 @@ async function proxyRequest(
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Unknown request forwarding error";
-    const bodyReadFailure = body === undefined && method !== "GET" && method !== "HEAD;
+    const bodyReadFailure = body === undefined && method !== "GET" && method !== "HEAD";
     return Response.json(
       {
         detail: bodyReadFailure
