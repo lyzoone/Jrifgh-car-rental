@@ -175,11 +175,7 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Ask the authenticated backend for a short-lived S3 PUT URL.
-      // Only this small request passes through Amplify; image bytes go
-      // directly from the browser to S3, avoiding proxy/body-size failures.
-      // Send the image to the authenticated JRIFGH API. The backend writes
-      // it to S3, avoiding browser-to-S3 CORS and network restrictions.
+      // Send the image through the authenticated JRIFGH API; the backend writes it to S3.
       const uploadForm = new FormData();
       uploadForm.append("file", file);
 
@@ -211,7 +207,7 @@ export default function AdminVehiclesPage() {
       }
 
       setNotice(
-        `Image uploaded to S3 successfully. S3 key: ${urlResult.key}. It has not been attached to the fleet yet.`,
+        `Image uploaded to S3 successfully. S3 key: ${uploadResult.key}. It has not been attached to the fleet yet.`,
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown network error";
