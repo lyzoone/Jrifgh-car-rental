@@ -191,7 +191,7 @@ _CORS_ORIGINS = sorted(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_CORS_ORIGINS,
-    allow_origin_regex=r"^https://(www\\.)?jrifghcar\\.com$",
+    allow_origin_regex=r"^https://(www\.)?jrifghcar\.com$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
