@@ -161,6 +161,7 @@ export default function AdminVehiclesPage() {
   }
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
+    let uploadStage = "preparing the upload";
     setError("");
     setNotice(`Uploading ${file.name} to JRIFGH storage...`);
     setUploadingVehicleId(vehicle.id);
@@ -181,6 +182,7 @@ export default function AdminVehiclesPage() {
       urlForm.append("content_type", contentType);
       urlForm.append("file_size", String(file.size));
 
+      uploadStage = "requesting a signed upload URL from JRIFGH";
       const urlResponse = await fetch(
         `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
         {
@@ -210,6 +212,7 @@ export default function AdminVehiclesPage() {
       // Transfer the file directly to the private S3 bucket using its
       // short-lived signed URL. Do not call finalize-upload: Phase 1 stores
       // the object only and deliberately creates no VehiclePhoto row.
+      uploadStage = "transferring the image directly to S3 (check S3 CORS/network if this fails)";
       const s3Response = await fetch(urlResult.upload_url, {
         method: "PUT",
         headers: { "Content-Type": contentType },
@@ -229,7 +232,8 @@ export default function AdminVehiclesPage() {
         `Image uploaded to S3 successfully. S3 key: ${urlResult.key}. It has not been attached to the fleet yet.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "S3 image upload failed.");
+      const reason = err instanceof Error ? err.message : "Unknown network error";
+      setError(`${uploadStage}: ${reason}`);
       setNotice("");
     } finally {
       setUploadingVehicleId(null);
