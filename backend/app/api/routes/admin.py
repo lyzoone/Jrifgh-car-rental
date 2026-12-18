@@ -50,24 +50,25 @@ router = APIRouter(
 def _photo_read(photo: VehiclePhoto) -> VehiclePhotoRead:
     result = VehiclePhotoRead.model_validate(photo)
     if photo.image_url.startswith("s3://"):
-        result = result.model_copy(update={"image_url": presigned_image_url(photo.image_url)})
+        try:
+            result = result.model_copy(update={"image_url": presigned_image_url(photo.image_url)})
+        except ImageStorageError:
+            result = result.model_copy(update={"image_url": ""})
     return result
 
 
 def _vehicle_read(vehicle: Vehicle) -> VehicleRead:
     result = VehicleRead.model_validate(vehicle)
-    photos = [
-        photo.model_copy(
-            update={
-                "image_url": presigned_image_url(photo.image_url)
-                if photo.image_url.startswith("s3://")
-                else photo.image_url
-            }
-        )
-        for photo in result.photos
-    ]
+    photos = []
+    for photo in result.photos:
+        image_url = photo.image_url
+        if image_url.startswith("s3://"):
+            try:
+                image_url = presigned_image_url(image_url)
+            except ImageStorageError:
+                image_url = ""
+        photos.append(photo.model_copy(update={"image_url": image_url}))
     return result.model_copy(update={"photos": photos})
-
 
 def _validate_image_upload(content_type: str | None, content: bytes) -> str:
     if content_type not in ALLOWED_IMAGE_TYPES:
