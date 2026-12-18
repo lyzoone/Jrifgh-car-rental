@@ -1551,6 +1551,7 @@ async def upload_hero_image_to_database(
     """Save a homepage hero image in PostgreSQL without using S3."""
     content = await file.read(MAX_IMAGE_BYTES + 1)
     _validate_image_upload(file.content_type, content)
+    db.query(HeroImage).update({HeroImage.is_active: False})
     item = HeroImage(image_key=None, image_data=content, content_type=file.content_type, alt_text=alt_text, display_order=0, is_active=True)
     db.add(item)
     db.commit()
@@ -1572,7 +1573,11 @@ def update_hero_image(
     item = db.get(HeroImage, image_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Hero image not found.")
-    for field, value in data.model_dump(exclude_unset=True).items():
+    updates = data.model_dump(exclude_unset=True)
+    if updates.get("is_active") is True:
+        db.query(HeroImage).filter(HeroImage.id != item.id).update({HeroImage.is_active: False})
+        updates["display_order"] = 0
+    for field, value in updates.items():
         setattr(item, field, value)
     db.commit()
     db.refresh(item)
