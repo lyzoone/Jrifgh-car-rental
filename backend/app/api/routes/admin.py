@@ -1,4 +1,5 @@
 import uuid
+import json
 import hashlib
 import secrets
 from datetime import datetime, timezone, timedelta
@@ -862,6 +863,66 @@ def get_vehicle_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vehicle not found.",
         )
+    return _vehicle_read(vehicle)
+
+
+@router.post(
+    "/vehicles/with-photo",
+    response_model=VehicleRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_vehicle_with_photo(
+    data_json: str = Form(...),
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    display_order: int = Form(default=0, ge=0),
+    is_primary: bool = Form(default=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Create a vehicle and its required first photo in one request."""
+    try:
+        data = VehicleCreate.model_validate_json(data_json)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Vehicle details contain invalid field values.",
+        ) from exc
+
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    extension = _validate_image_upload(file.content_type, content)
+
+    vehicle = Vehicle(**data.model_dump())
+    db.add(vehicle)
+    db.flush()
+    key = f"vehicles/{vehicle.id}/{uuid.uuid4().hex}{extension}"
+    reference = make_s3_reference(key)
+
+    try:
+        upload_image(key, content, file.content_type)
+    except ImageStorageError as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    photo = VehiclePhoto(
+        vehicle_id=vehicle.id,
+        image_url=reference,
+        alt_text=alt_text or f"{vehicle.name} vehicle photo",
+        display_order=display_order,
+        is_primary=True,
+    )
+    db.add(photo)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            delete_image(reference)
+        except ImageStorageError:
+            pass
+        raise
+
+    db.refresh(vehicle)
     return _vehicle_read(vehicle)
 
 
