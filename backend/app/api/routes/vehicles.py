@@ -2,12 +2,12 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import HeroImage, Reservation, Vehicle
+from app.models import HeroImage, Reservation, Vehicle, VehiclePhoto
 from app.schemas.vehicle import VehicleRead
 from app.schemas.hero_image import HeroImageRead
 from app.services.image_storage import ImageStorageError, presigned_image_url
@@ -143,6 +143,19 @@ def search_available_vehicles(
 
     statement = statement.order_by(Vehicle.daily_rate, Vehicle.name)
     return [_vehicle_read(vehicle) for vehicle in db.scalars(statement).all()]
+
+
+@router.get("/photos/{photo_id}/image")
+def get_vehicle_photo_image(photo_id: UUID, db: Session = Depends(get_db)):
+    """Serve a saved fleet photo stored in PostgreSQL."""
+    photo = db.get(VehiclePhoto, photo_id)
+    if photo is None or photo.image_data is None or photo.content_type is None:
+        raise HTTPException(status_code=404, detail="Vehicle photo not found.")
+    return Response(
+        content=photo.image_data,
+        media_type=photo.content_type,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 @router.get("/{vehicle_id}", response_model=VehicleRead)

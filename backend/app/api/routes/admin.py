@@ -950,6 +950,57 @@ def create_vehicle_with_photo(
 
 
 @router.post(
+    "/vehicles/with-photo-db",
+    response_model=VehicleRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_vehicle_with_database_photo(
+    data_json: str = Form(...),
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Create a vehicle and persist its first photo in PostgreSQL, without S3."""
+    try:
+        data = VehicleCreate.model_validate_json(data_json)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Vehicle details contain invalid field values.",
+        ) from exc
+
+    content = file.file.read(MAX_IMAGE_BYTES + 1)
+    content_type = file.content_type or ""
+    _validate_image_upload(content_type, content)
+
+    vehicle_id = uuid.uuid4()
+    vehicle = Vehicle(id=vehicle_id, **data.model_dump())
+    photo_id = uuid.uuid4()
+    photo = VehiclePhoto(
+        id=photo_id,
+        vehicle_id=vehicle_id,
+        image_url=f"/api/v1/vehicles/photos/{photo_id}/image",
+        image_data=content,
+        content_type=content_type,
+        alt_text=alt_text or f"{vehicle.name} vehicle photo",
+        display_order=0,
+        is_primary=True,
+    )
+    db.add(vehicle)
+    db.add(photo)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vehicle and photo could not be saved.",
+        ) from exc
+    db.refresh(vehicle)
+    return _vehicle_read(vehicle)
+
+@router.post(
     "/vehicles",
     response_model=VehicleRead,
     status_code=status.HTTP_201_CREATED,

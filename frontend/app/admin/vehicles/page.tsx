@@ -76,54 +76,79 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> {
+async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
-      method: "POST",
+      ...init,
       credentials: "same-origin",
-      headers: { Accept: "application/json" },
-      body,
       cache: "no-store",
+      headers: { Accept: "application/json", ...(init.headers || {}) },
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "The browser did not provide further details.";
+    const reason = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : "Unknown browser network error";
     throw new Error(
-      `Upload connection failed before JRIFGH received a server response. Browser detail: ${reason.slice(0, 160)}. Check Fleet Inventory before trying again; the save result is unconfirmed.`,
+      `JRIFGH request could not reach the server. Browser detail: ${reason.slice(0, 220)}. The request may not have reached the website proxy.`,
     );
   }
-  const responseText = await response.text();
+
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch (error) {
+    const reason = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : "Unknown response-reading error";
+    const diagnosticHeaders = [
+      ["proxy", response.headers.get("x-jrifgh-proxy-reached")],
+      ["failure-stage", response.headers.get("x-jrifgh-failure-stage")],
+      ["upstream", response.headers.get("x-jrifgh-upstream-status")],
+      ["server", response.headers.get("x-jrifgh-upstream-server")],
+      ["via", response.headers.get("x-jrifgh-upstream-via")],
+      ["cache", response.headers.get("x-jrifgh-upstream-x-cache")],
+      ["edge-error", response.headers.get("x-jrifgh-upstream-x-amzn-errortype")],
+    ]
+      .filter((entry): entry is [string, string] => Boolean(entry[1]))
+      .map(([name, value]) => `${name}=${value}`)
+      .join("; ");
+    throw new Error(
+      `JRIFGH received an HTTP response but the browser could not read its body. HTTP ${response.status}. ${diagnosticHeaders ? `Diagnostics: ${diagnosticHeaders}. ` : ""}Browser detail: ${reason.slice(0, 220)}.`,
+    );
+  }
+
   let result: (T & { detail?: unknown }) | null = null;
   try {
     result = responseText ? JSON.parse(responseText) as T & { detail?: unknown } : null;
   } catch {
     result = null;
   }
+
   if (!response.ok || !result) {
     const detail = typeof result?.detail === "string" ? result.detail : "";
-    const proxyReached = response.headers.get("x-jrifgh-proxy-reached");
-    const upstreamStatus = response.headers.get("x-jrifgh-upstream-status");
-    const upstreamServer = response.headers.get("x-jrifgh-upstream-server");
-    const upstreamVia = response.headers.get("x-jrifgh-upstream-via");
-    const upstreamCache = response.headers.get("x-jrifgh-upstream-x-cache");
-    const upstreamError = response.headers.get("x-jrifgh-upstream-x-amzn-errortype");
-    const failureStage = response.headers.get("x-jrifgh-failure-stage");
-    const bodyHint = responseText && !detail ? responseText.slice(0, 240) : "";
+    const diagnosticHeaders = [
+      ["proxy", response.headers.get("x-jrifgh-proxy-reached")],
+      ["failure-stage", response.headers.get("x-jrifgh-failure-stage")],
+      ["upstream", response.headers.get("x-jrifgh-upstream-status")],
+      ["server", response.headers.get("x-jrifgh-upstream-server")],
+      ["via", response.headers.get("x-jrifgh-upstream-via")],
+      ["cache", response.headers.get("x-jrifgh-upstream-x-cache")],
+      ["edge-error", response.headers.get("x-jrifgh-upstream-x-amzn-errortype")],
+    ]
+      .filter((entry): entry is [string, string] => Boolean(entry[1]))
+      .map(([name, value]) => `${name}=${value}`);
+    const bodyHint = responseText && !detail ? responseText.slice(0, 220) : "";
     const diagnostics = [
-      proxyReached ? "proxy=reached" : "proxy=not-confirmed",
-      failureStage ? `failure-stage=${failureStage}` : "",
-      upstreamStatus ? `upstream=${upstreamStatus}` : "",
-      upstreamServer ? `server=${upstreamServer}` : "",
-      upstreamVia ? `via=${upstreamVia}` : "",
-      upstreamCache ? `cache=${upstreamCache}` : "",
-      upstreamError ? `edge=${upstreamError}` : "",
+      ...diagnosticHeaders,
       bodyHint ? `response=${bodyHint}` : "",
     ].filter(Boolean).join("; ");
-    throw new Error(detail || `JRIFGH photo request failed (HTTP ${response.status}). ${diagnostics}`);
+    throw new Error(
+      detail || `JRIFGH request failed (HTTP ${response.status}). ${diagnostics}`,
+    );
   }
   return result;
 }
-
 
 async function prepareVehiclePhoto(file: File): Promise<File> {
   const maxUploadBytes = 3.5 * 1024 * 1024;
@@ -133,42 +158,32 @@ async function prepareVehiclePhoto(file: File): Promise<File> {
   try {
     const image = new Image();
     image.src = objectUrl;
-    try {
-      await image.decode();
-    } catch {
-      throw new Error("Your iPad could not open the selected photo for compression. Please choose a JPEG or PNG copy from Photos and try again.");
-    }
-
+    await image.decode();
     const maxDimension = 2200;
     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Your browser could not prepare this photo for upload.");
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
     for (const quality of [0.86, 0.78, 0.7, 0.62, 0.55]) {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", quality),
-      );
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size <= maxUploadBytes) {
-        const baseName = file.name.replace(/\\.[^.]+$/, "") || "vehicle-photo";
-        return new File([blob], `${baseName}.jpg`, {
-          type: "image/jpeg",
-          lastModified: Date.now(),
-        });
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "vehicle-photo";
+        return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
     throw new Error("This photo is still too large after compression. Please choose a smaller image.");
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("too large")) throw error;
+    throw new Error("Your iPad could not prepare this photo. Please choose a JPEG, PNG, or WebP image.");
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
 }
-
 export default function AdminVehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [form, setForm] = useState<VehicleForm>(emptyForm);
@@ -176,6 +191,7 @@ export default function AdminVehiclesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -185,24 +201,14 @@ export default function AdminVehiclesPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/admin/vehicles", {
-        cache: "no-store",
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Please sign in with an administrator account to manage vehicles.");
-        }
-        throw new Error(`Could not load vehicles (HTTP ${response.status}).`);
-      }
-      const data: Vehicle[] = await response.json();
+      // Use the same diagnostic-aware request helper as vehicle saves so
+      // inventory failures show the real HTTP/proxy/backend response.
+      const data = await requestApi<Vehicle[]>("/api/v1/admin/vehicles");
       setVehicles(data);
       return true;
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown browser network error";
-      setError(
-        `Vehicle inventory request failed before a server response. Browser detail: ${reason.slice(0, 160)}. This is the fleet-list request, not the photo-save request.`,
-      );
+      setError(`Vehicle inventory request failed: ${reason.slice(0, 500)}`);
       return false;
     } finally {
       setLoading(false);
@@ -210,6 +216,9 @@ export default function AdminVehiclesPage() {
   }, []);
 
   useEffect(() => {
+    // Initial inventory fetch is an external-system synchronization.
+    // The async loader updates React state after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadVehicles();
   }, [loadVehicles]);
 
@@ -264,11 +273,6 @@ export default function AdminVehiclesPage() {
     setError("");
     setNotice("");
 
-    if (!selectedPhoto) {
-      setError("Choose a vehicle photo before saving. The first photo is required.");
-      setSaving(false);
-      return;
-    }
     const payload = {
       name: form.name.trim(),
       brand: form.brand.trim(),
@@ -286,30 +290,35 @@ export default function AdminVehiclesPage() {
     };
 
     try {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) throw new Error("Please choose a JPEG, PNG, or WebP image.");
-      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) throw new Error("Please choose an image smaller than 20 MB.");
+      if (!selectedPhoto) throw new Error("Choose a vehicle photo from your iPad before saving.");
+      if (![ "image/jpeg", "image/png", "image/webp" ].includes(selectedPhoto.type.toLowerCase())) {
+        throw new Error("Please choose a JPEG, PNG, or WebP image.");
+      }
+      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) {
+        throw new Error("Please choose an image smaller than 20 MB.");
+      }
       const uploadFile = await prepareVehiclePhoto(selectedPhoto);
-      const createForm = new FormData();
-      createForm.append("data_json", JSON.stringify(payload));
-      createForm.append("file", uploadFile);
-      createForm.append("alt_text", payload.name + " vehicle photo");
-      createForm.append("display_order", "0");
-      createForm.append("is_primary", "true");
-      const created = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
-      // The create response contains the stable private s3:// reference.
-      // Reload inventory so the backend can return a short-lived, browser-usable
-      // presigned image URL before the new vehicle is shown in the admin fleet.
+      const uploadForm = new FormData();
+      uploadForm.append("data_json", JSON.stringify(payload));
+      uploadForm.append("file", uploadFile);
+      uploadForm.append("alt_text", `${payload.name} vehicle photo`);
+      const savedVehicle = await requestApi<Vehicle>("/api/v1/admin/vehicles/with-photo-db", {
+        method: "POST",
+        body: uploadForm,
+      });
+
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
       setSelectedPhoto(null);
+      setPhotoPreview("");
       setShowForm(false);
       setNotice(
         inventoryRefreshed
-          ? `${created.name} and its primary photo were saved and loaded into your fleet.`
-          : `${created.name} and its photo were saved, but the fleet could not refresh. Use Refresh inventory before making another vehicle.`,
+          ? `${savedVehicle.name} and its uploaded photo were saved to your fleet.`
+          : `${savedVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Vehicle could not be saved.");
+      setError(err instanceof Error ? err.message : "Vehicle and photo could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -343,7 +352,7 @@ export default function AdminVehiclesPage() {
         {showForm && (
           <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
             <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a vehicle</h2>
-            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and choose its first photo. The vehicle and photo are saved together in one secure request. The daily rate is in MAD.</p>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and upload a photo from your iPad. The photo is saved with the vehicle in JRIFGH’s database; no S3 upload is used. The daily rate is in MAD.</p>
             <form onSubmit={handleSubmit}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
                 <label style={labelStyle}>Fleet display name<input required maxLength={100} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Dacia Duster" style={fieldStyle} /></label>
@@ -360,13 +369,24 @@ export default function AdminVehiclesPage() {
                 <label style={labelStyle}>Availability<select value={form.availability_status} onChange={(event) => updateField("availability_status", event.target.value as Vehicle["availability_status"])} style={fieldStyle}><option>Available</option><option>Rented</option><option>Maintenance</option></select></label>
               </div>
               <label style={{ ...labelStyle, marginTop: "15px" }}>Description (optional)<textarea rows={3} value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Describe the vehicle for customers" style={{ ...fieldStyle, resize: "vertical" }} /></label>
-              <label style={{ ...labelStyle, marginTop: "15px" }}>Primary vehicle photo (required)
-                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setSelectedPhoto(event.currentTarget.files?.[0] ?? null)} style={{ ...fieldStyle, padding: "9px" }} />
-                <span style={{ color: "#78858b", fontSize: "10px", fontWeight: 400 }}>JPEG, PNG, or WebP. Maximum original size: 20 MB.</span>
+              <label style={{ ...labelStyle, marginTop: "15px" }}>Vehicle photo (required)
+                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => {
+                  const file = event.currentTarget.files?.[0] ?? null;
+                  setSelectedPhoto(file);
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = () => setPhotoPreview(typeof reader.result === "string" ? reader.result : "");
+                    reader.readAsDataURL(file);
+                  } else {
+                    setPhotoPreview("");
+                  }
+                }} style={{ ...fieldStyle, padding: "9px" }} />
+                <span style={{ color: "#78858b", fontSize: "10px", fontWeight: 400 }}>Choose a photo from your iPad. JPEG, PNG, or WebP; photos are compressed before saving.</span>
                 {selectedPhoto && <span style={{ color: "#087c8b", fontSize: "11px", fontWeight: 700 }}>Selected: {selectedPhoto.name}</span>}
+                {photoPreview && <img src={photoPreview} alt="Selected vehicle preview" style={{ display: "block", width: "100%", maxWidth: "360px", height: "190px", objectFit: "cover", borderRadius: "4px", marginTop: "8px" }} /> }
               </label>
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
-                <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
+                <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); setSelectedPhoto(null); setPhotoPreview(""); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
                 <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "SAVE VEHICLE"}</button>
               </div>
             </form>

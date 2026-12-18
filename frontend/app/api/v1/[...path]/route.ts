@@ -43,12 +43,15 @@ async function proxyRequest(
   // canonical website origin even when an iOS browser/proxy omits Origin.
   // Never synthesize an origin for an unapproved host.
   const requestUrl = new URL(request.url);
-  const allowedWebsiteHosts = new Set([
-    "www.jrifghcar.com",
-    "jrifghcar.com",
+  const trustedOriginByHost = new Map([
+    ["www.jrifghcar.com", "https://www.jrifghcar.com"],
+    ["jrifghcar.com", "https://jrifghcar.com"],
+    // Do not map Amplify PR previews to the live website origin. Their
+    // mutation requests must fail the production API's CSRF origin check.
   ]);
-  if (allowedWebsiteHosts.has(requestUrl.hostname.toLowerCase())) {
-    requestHeaders.set("origin", requestUrl.origin);
+  const trustedOrigin = trustedOriginByHost.get(requestUrl.hostname.toLowerCase());
+  if (trustedOrigin) {
+    requestHeaders.set("origin", trustedOrigin);
   }
 
   const method = request.method.toUpperCase();

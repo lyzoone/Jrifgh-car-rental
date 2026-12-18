@@ -167,7 +167,7 @@ def test_production_login_sets_shared_api_cookie(client, db_session, monkeypatch
     user = create_user(db_session, password=password)
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://www.jr.example"
+        main_module.settings, "public_app_url", "https://www.jrifghcar.com"
     )
 
     response = client.post(
@@ -178,7 +178,7 @@ def test_production_login_sets_shared_api_cookie(client, db_session, monkeypatch
     assert response.status_code == 200
     cookies = response.headers.get_list("set-cookie")
     api_cookie = next(cookie.lower() for cookie in cookies if "api_access_token=" in cookie)
-    assert "domain=.jr.example" in api_cookie
+    assert "domain=.jrifghcar.com" in api_cookie
     assert "httponly" in api_cookie
     assert "secure" in api_cookie
     assert "samesite=lax" in api_cookie
@@ -318,7 +318,7 @@ def test_production_rejects_cookie_mutations_from_untrusted_origin(
 ):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example"
+        main_module.settings, "public_app_url", "https://jrifghcar.com"
     )
     client.cookies.set("access_token", "present-cookie")
     headers = {} if origin is None else {"Origin": origin}
@@ -334,20 +334,20 @@ def test_production_allows_shared_api_cookie_mutation_from_configured_origin(
 ):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example"
+        main_module.settings, "public_app_url", "https://jrifghcar.com"
     )
     client.cookies.set("api_access_token", "present-cookie")
 
     response = client.post(
         "/api/v1/auth/logout",
-        headers={"Origin": "https://www.jr.example"},
+        headers={"Origin": "https://www.jrifghcar.com"},
     )
 
     assert response.status_code == 200
     cookies = response.headers.get_list("set-cookie")
     assert any(
         "api_access_token=" in cookie.lower()
-        and "domain=.jr.example" in cookie.lower()
+        and "domain=.jrifghcar.com" in cookie.lower()
         for cookie in cookies
     )
 
@@ -357,13 +357,13 @@ def test_production_allows_cookie_mutation_from_configured_origin(
 ):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example/"
+        main_module.settings, "public_app_url", "https://jrifghcar.com/"
     )
     client.cookies.set("access_token", "present-cookie")
 
     response = client.post(
         "/api/v1/auth/logout",
-        headers={"Origin": "https://jr.example"},
+        headers={"Origin": "https://jrifghcar.com"},
     )
 
     assert response.status_code == 200
@@ -374,7 +374,7 @@ def test_production_does_not_apply_csrf_check_to_payment_webhooks(
 ):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example"
+        main_module.settings, "public_app_url", "https://jrifghcar.com"
     )
     client.cookies.set("access_token", "present-cookie")
 
@@ -388,7 +388,7 @@ def test_production_does_not_apply_csrf_check_to_safe_requests(
 ):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example"
+        main_module.settings, "public_app_url", "https://jrifghcar.com"
     )
     client.cookies.set("access_token", "present-cookie")
 
@@ -593,14 +593,14 @@ def test_successful_login_resets_rate_limits(client, db_session):
 def test_production_trusted_host_allows_only_configured_hostname(monkeypatch):
     monkeypatch.setattr(main_module.settings, "environment", "production")
     monkeypatch.setattr(
-        main_module.settings, "public_app_url", "https://jr.example"
+        main_module.settings, "public_app_url", "https://jrifghcar.com"
     )
     protected_app = TrustedHostMiddleware(
         app, allowed_hosts=main_module._trusted_hosts()
     )
 
     with TestClient(protected_app) as test_client:
-        trusted_response = test_client.get("/", headers={"Host": "jr.example"})
+        trusted_response = test_client.get("/", headers={"Host": "jrifghcar.com"})
         untrusted_response = test_client.get(
             "/", headers={"Host": "attacker.example"}
         )
