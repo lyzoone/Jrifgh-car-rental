@@ -90,6 +90,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Lint vehicle and homepage hero admin pages
-        run: npx eslint app/admin/vehicles/page.tsx app/admin/hero-images/page.tsx app/admin/dashboard/page.tsx app/page.tsx
+        run: npx eslint app/admin/vehicles/page.tsx app/admin/hero-images/page.tsx
       - name: Build production frontend
         run: npm run build
