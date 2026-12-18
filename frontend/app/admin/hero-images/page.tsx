@@ -25,7 +25,7 @@ export default function AdminHeroImagesPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {
+  useEffect(function loadHeroImages() {
     let active = true;
     fetch("/api/v1/admin/hero-images", { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
