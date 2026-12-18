@@ -176,16 +176,16 @@ export default function AdminVehiclesPage() {
 
       // Ask the API for a short-lived S3 URL, then upload the bytes directly
       // from the browser to S3. Do not create the fleet photo record yet.
-      const apiBase = "https://api.jrifghcar.com/api/v1";
+      // Use the same-origin proxy so the admin session cookie is forwarded.
       const urlRequest = new FormData();
       urlRequest.append("content_type", contentType);
       urlRequest.append("file_size", String(file.size));
 
       const urlResponse = await fetch(
-        `${apiBase}/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
         {
           method: "POST",
-          credentials: "include",
+          credentials: "same-origin",
           body: urlRequest,
           cache: "no-store",
         },
