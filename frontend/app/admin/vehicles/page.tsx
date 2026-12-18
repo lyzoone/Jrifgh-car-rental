@@ -187,24 +187,14 @@ export default function AdminVehiclesPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/admin/vehicles", {
-        cache: "no-store",
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Please sign in with an administrator account to manage vehicles.");
-        }
-        throw new Error(`Could not load vehicles (HTTP ${response.status}).`);
-      }
-      const data: Vehicle[] = await response.json();
+      // Use the same diagnostic-aware request helper as vehicle saves so
+      // inventory failures show the real HTTP/proxy/backend response.
+      const data = await requestApi<Vehicle[]>("/api/v1/admin/vehicles");
       setVehicles(data);
       return true;
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown browser network error";
-      setError(
-        `Vehicle inventory request failed before a server response. Browser detail: ${reason.slice(0, 160)}. This is the fleet-list request, not the photo-save request.`,
-      );
+      setError(`Vehicle inventory request failed: ${reason.slice(0, 500)}`);
       return false;
     } finally {
       setLoading(false);
