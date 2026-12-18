@@ -37,7 +37,7 @@ jobs:
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           REPOSITORY: jrifgh-backend
-          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
         run: |
           docker build -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" ./backend
           docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
@@ -54,7 +54,7 @@ jobs:
         if: "!startsWith(github.event.head_commit.message, 'diag:')"
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
         run: |
           IMAGE="$REGISTRY/jrifgh-backend:$IMAGE_TAG"
           jq --arg IMAGE "$IMAGE" '
