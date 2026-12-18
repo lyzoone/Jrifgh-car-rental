@@ -251,3 +251,41 @@ def test_adding_photo_to_missing_vehicle_returns_404(admin_client):
         json=photo_payload(missing_id),
     )
     assert response.status_code == 404
+
+def test_admin_can_create_vehicle_and_primary_photo_in_one_request(
+    admin_client, db_session, monkeypatch
+):
+    from app.api.routes import admin as admin_routes
+    import json
+
+    monkeypatch.setattr(admin_routes, "upload_image", lambda key, content, content_type: None)
+    payload = {
+        "name": "Dacia Duster",
+        "brand": "Dacia",
+        "model": "Duster",
+        "category": "SUV",
+        "year": 2024,
+        "doors": 5,
+        "daily_rate": 400,
+        "transmission": "Manual",
+        "fuel_type": "Diesel",
+        "seats": 5,
+        "luggage_capacity": 3,
+        "description": None,
+        "availability_status": "Available",
+    }
+
+    response = admin_client.post(
+        "/api/v1/admin/vehicles/with-photo",
+        data={"data_json": json.dumps(payload), "alt_text": "Duster front"},
+        files={"file": ("duster.jpg", b"\\xff\\xd8\\xffphoto-bytes", "image/jpeg")},
+    )
+
+    assert response.status_code == 201, response.text
+    saved = response.json()
+    assert saved["name"] == "Dacia Duster"
+    assert len(saved["photos"]) == 1
+    assert saved["photos"][0]["is_primary"] is True
+    assert saved["photos"][0]["image_url"].startswith("s3://vehicles/")
+    assert db_session.query(Vehicle).filter_by(name="Dacia Duster").count() == 1
+    assert db_session.query(VehiclePhoto).filter_by(vehicle_id=saved["id"]).count() == 1
