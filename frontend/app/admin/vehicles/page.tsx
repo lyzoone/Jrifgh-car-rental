@@ -181,15 +181,21 @@ export default function AdminVehiclesPage() {
       urlRequest.append("content_type", contentType);
       urlRequest.append("file_size", String(file.size));
 
-      const urlResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
-        {
-          method: "POST",
-          credentials: "same-origin",
-          body: urlRequest,
-          cache: "no-store",
-        },
-      );
+      let urlResponse: Response;
+      try {
+        urlResponse = await fetch(
+          `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+          {
+            method: "POST",
+            credentials: "same-origin",
+            body: urlRequest,
+            cache: "no-store",
+          },
+        );
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : "network request failed";
+        throw new Error(`Could not reach the upload authorization service: ${reason}`);
+      }
       const urlText = await urlResponse.text();
       let urlResult: { upload_url?: string; key?: string; detail?: unknown } = {};
       try {
@@ -207,11 +213,19 @@ export default function AdminVehiclesPage() {
         );
       }
 
-      const s3Response = await fetch(urlResult.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: file,
-      });
+      let s3Response: Response;
+      try {
+        s3Response = await fetch(urlResult.upload_url, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: file,
+        });
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : "network request failed";
+        throw new Error(
+          `The browser could not confirm the S3 upload: ${reason}. The image may or may not have reached S3; do not retry until we verify.`,
+        );
+      }
       if (!s3Response.ok) {
         const detail = await s3Response.text().catch(() => "");
         throw new Error(
