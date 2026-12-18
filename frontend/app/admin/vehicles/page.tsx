@@ -76,30 +76,39 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-function uploadVehiclePhotoRequest(url: string, body: FormData): Promise<{ id?: string; image_url?: string; detail?: unknown }> {
+async function postVehiclePhotoForm<T>(url: string, body: FormData): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+    body,
+    cache: "no-store",
+  });
+  const result = await response.json().catch(() => null) as (T & { detail?: unknown }) | null;
+  if (!response.ok || !result) {
+    const detail = typeof result?.detail === "string" ? result.detail : "";
+    throw new Error(detail || `JRIFGH photo request failed (HTTP ${response.status}).`);
+  }
+  return result;
+}
+
+function putVehiclePhotoToS3(url: string, file: File): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", url, true);
+    request.open("PUT", url, true);
     request.timeout = 120000;
-    request.withCredentials = true;
-    request.setRequestHeader("Accept", "application/json");
+    request.setRequestHeader("Content-Type", file.type);
     request.onload = () => {
-      const responseText = request.responseText || "";
-      let result: { id?: string; image_url?: string; detail?: unknown } = {};
-      try { result = JSON.parse(responseText) as typeof result; } catch {}
-      if (request.status < 200 || request.status >= 300 || !result.id) {
-        const detail = typeof result.detail === "string" ? result.detail : responseText.trim();
-        reject(new Error(detail
-          ? `Vehicle photo upload failed (HTTP ${request.status}): ${detail.slice(0, 300)}`
-          : `Vehicle photo upload failed (HTTP ${request.status}).`));
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
         return;
       }
-      resolve(result);
+      reject(new Error(`Private image storage rejected the upload (HTTP ${request.status}).`));
     };
-    request.onerror = () => reject(new Error("Browser network error: the upload connection could not be established."));
-    request.ontimeout = () => reject(new Error("Upload timed out after 2 minutes; the server did not confirm the photo."));
-    request.onabort = () => reject(new Error("Upload was interrupted before the server confirmed the photo."));
-    request.send(body);
+    request.onerror = () => reject(new Error("The browser could not connect to private image storage. Check the bucket's allowed browser origins and PUT method."));
+    request.ontimeout = () => reject(new Error("The private image upload timed out."));
+    request.onabort = () => reject(new Error("The private image upload was interrupted."));
+    request.send(file);
   });
 }
 
@@ -246,22 +255,45 @@ export default function AdminVehiclesPage() {
       // photos in the browser so the multipart request stays safely below that limit.
       const uploadFile = await prepareVehiclePhoto(file);
 
-      // Use the same-origin API proxy as the rest of the admin dashboard.
-      // This forwards the first-party admin session cookie to the backend.
-      const uploadForm = new FormData();
-      uploadForm.append("file", uploadFile);
-      uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
-      uploadForm.append("display_order", "0");
-      uploadForm.append("is_primary", "true");
+      // Ask the authenticated backend for a short-lived, vehicle-scoped S3 URL.
+      // Only this small request passes through Amplify; the image bytes go directly to S3.
+      const uploadUrlForm = new FormData();
+      uploadUrlForm.append("content_type", uploadFile.type);
+      uploadUrlForm.append("file_size", String(uploadFile.size));
 
-      uploadStage = "sending the image through the JRIFGH admin connection";
-      const uploadResult = await uploadVehiclePhotoRequest(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
-        uploadForm,
+      uploadStage = "requesting a secure image-storage URL";
+      const uploadTarget = await postVehiclePhotoForm<{
+        upload_url: string;
+        key: string;
+        content_type: string;
+      }>(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+        uploadUrlForm,
+      );
+      if (!uploadTarget.upload_url || !uploadTarget.key || uploadTarget.content_type !== uploadFile.type) {
+        throw new Error("The backend returned an incomplete or mismatched secure upload target.");
+      }
+
+      uploadStage = "uploading the image directly to private storage";
+      await putVehiclePhotoToS3(uploadTarget.upload_url, uploadFile);
+
+      // The backend reads the object back, validates its real image signature,
+      // and only then creates the VehiclePhoto database record.
+      const finalizeForm = new FormData();
+      finalizeForm.append("key", uploadTarget.key);
+      finalizeForm.append("content_type", uploadTarget.content_type);
+      finalizeForm.append("alt_text", `${vehicle.name} vehicle photo`);
+      finalizeForm.append("display_order", "0");
+      finalizeForm.append("is_primary", "true");
+
+      uploadStage = "verifying the stored image and attaching it to the vehicle";
+      await postVehiclePhotoForm<{ id: string; image_url: string }>(
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/finalize-upload`,
+        finalizeForm,
       );
 
       await loadVehicles();
-      setNotice(`Photo uploaded to S3 and attached to ${vehicle.name} successfully.`);
+      setNotice(`Photo uploaded, verified, and attached to ${vehicle.name} successfully.`);
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown network error";
       setError(`${uploadStage}: ${reason}`);
