@@ -53,34 +53,14 @@ async function proxyRequest(
 
   const method = request.method.toUpperCase();
   let body: BodyInit | undefined;
-  if (method !== "GET" && method !== "HEAD") {
-    const isVehiclePhotoUpload =
-      path.length >= 5 &&
-      path[0] === "admin" &&
-      path[1] === "vehicles" &&
-      path[path.length - 2] === "photos" &&
-      path[path.length - 1] === "upload";
-    const isVehicleCreateWithPhoto =
-      path.length === 3 &&
-      path[0] === "admin" &&
-      path[1] === "vehicles" &&
-      path[2] === "with-photo";
-    if (
-      method === "POST" &&
-      (isVehiclePhotoUpload || isVehicleCreateWithPhoto) &&
-      request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
-    ) {
-      // Forward the original multipart bytes unchanged. The browser's
-      // Content-Type includes its boundary; preserving both avoids parsing and
-      // rebuilding the upload in the Amplify-hosted Next.js runtime.
-      body = await request.arrayBuffer();
-    } else {
-      body = await request.arrayBuffer();
-    }
-  }
-
   let upstream: Response;
   try {
+    if (method !== "GET" && method !== "HEAD") {
+      // Read the incoming body inside the guarded block. On some hosted
+      // runtimes, reading a streamed multipart request can fail before fetch.
+      body = await request.arrayBuffer();
+    }
+
     upstream = await fetch(target, {
       method,
       headers: requestHeaders,
@@ -89,12 +69,20 @@ async function proxyRequest(
       redirect: "manual",
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "Unknown upstream connection error";
+    const reason = error instanceof Error ? error.message : "Unknown request forwarding error";
+    const bodyReadFailure = body === undefined && method !== "GET" && method !== "HEAD;
     return Response.json(
-      { detail: `JRIFGH proxy could not reach the backend: ${reason.slice(0, 300)}` },
+      {
+        detail: bodyReadFailure
+          ? `JRIFGH could not read the incoming upload request: ${reason.slice(0, 240)}`
+          : `JRIFGH could not connect to the backend: ${reason.slice(0, 240)}`,
+      },
       {
         status: 502,
-        headers: { "x-jrifgh-proxy-reached": "yes" },
+        headers: {
+          "x-jrifgh-proxy-reached": "yes",
+          "x-jrifgh-failure-stage": bodyReadFailure ? "incoming-body" : "backend-fetch",
+        },
       },
     );
   }
