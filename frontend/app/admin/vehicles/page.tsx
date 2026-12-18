@@ -94,7 +94,18 @@ async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
     );
   }
 
-  const responseText = await response.text();
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch (error) {
+    const reason = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : "Unknown response-reading error";
+    throw new Error(
+      `JRIFGH received an HTTP response but the browser could not read its body. HTTP ${response.status}. Browser detail: ${reason.slice(0, 220)}.`,
+    );
+  }
+
   let result: (T & { detail?: unknown }) | null = null;
   try {
     result = responseText ? JSON.parse(responseText) as T & { detail?: unknown } : null;
