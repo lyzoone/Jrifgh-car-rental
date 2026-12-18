@@ -101,8 +101,20 @@ async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
     const reason = error instanceof Error
       ? `${error.name}: ${error.message}`
       : "Unknown response-reading error";
+    const diagnosticHeaders = [
+      ["proxy", response.headers.get("x-jrifgh-proxy-reached")],
+      ["failure-stage", response.headers.get("x-jrifgh-failure-stage")],
+      ["upstream", response.headers.get("x-jrifgh-upstream-status")],
+      ["server", response.headers.get("x-jrifgh-upstream-server")],
+      ["via", response.headers.get("x-jrifgh-upstream-via")],
+      ["cache", response.headers.get("x-jrifgh-upstream-x-cache")],
+      ["edge-error", response.headers.get("x-jrifgh-upstream-x-amzn-errortype")],
+    ]
+      .filter((entry): entry is [string, string] => Boolean(entry[1]))
+      .map(([name, value]) => `${name}=${value}`)
+      .join("; ");
     throw new Error(
-      `JRIFGH received an HTTP response but the browser could not read its body. HTTP ${response.status}. Browser detail: ${reason.slice(0, 220)}.`,
+      `JRIFGH received an HTTP response but the browser could not read its body. HTTP ${response.status}. ${diagnosticHeaders ? `Diagnostics: ${diagnosticHeaders}. ` : ""}Browser detail: ${reason.slice(0, 220)}.`,
     );
   }
 
