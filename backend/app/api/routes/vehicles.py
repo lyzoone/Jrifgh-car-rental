@@ -60,7 +60,7 @@ def list_active_hero_images(db: Session = Depends(get_db)):
 def get_hero_image(image_id: UUID, db: Session = Depends(get_db)):
     """Serve a homepage hero image stored directly in PostgreSQL."""
     item = db.get(HeroImage, image_id)
-    if item is None or not item.is_active or item.image_data is None or item.content_type is None:
+    if item is None or item.image_data is None or item.content_type is None:
         raise HTTPException(status_code=404, detail="Hero image not found.")
     return Response(content=item.image_data, media_type=item.content_type, headers={"Cache-Control": "public, max-age=300"})
 
