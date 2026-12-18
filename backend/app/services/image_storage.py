@@ -95,7 +95,6 @@ def presigned_upload_url(key: str, content_type: str, expires_in: int = 300) -> 
                 "Bucket": configured_bucket(),
                 "Key": key,
                 "ContentType": content_type,
-                "ServerSideEncryption": "AES256",
             },
             ExpiresIn=expires_in,
         )
