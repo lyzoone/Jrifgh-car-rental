@@ -76,6 +76,16 @@ async function proxyRequest(
     }
   });
 
+  // Expose safe upstream diagnostics on rejected requests so an empty
+  // 403 can be attributed to the API, load balancer, or an edge proxy.
+  if (upstream.status === 403) {
+    responseHeaders.set("x-jrifgh-upstream-status", String(upstream.status));
+    for (const name of ["server", "via", "x-cache", "x-amzn-errortype", "x-amzn-requestid", "x-amz-cf-id", "cf-ray", "content-type"]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(`x-jrifgh-upstream-${name}`, value.slice(0, 200));
+    }
+  }
+
   // Preserve each Set-Cookie header independently (including HttpOnly and
   // the shared JRIFGH domain cookie) so login/logout work through this proxy.
   for (const cookie of upstream.headers.getSetCookie()) {
