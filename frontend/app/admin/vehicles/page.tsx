@@ -77,13 +77,21 @@ const labelStyle: React.CSSProperties = {
 };
 
 async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { Accept: "application/json" },
-    body,
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      body,
+      cache: "no-store",
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "The browser did not provide further details.";
+    throw new Error(
+      `Upload connection failed before JRIFGH received a server response. Browser detail: ${reason.slice(0, 160)}. Check Fleet Inventory before trying again; the save result is unconfirmed.`,
+    );
+  }
   const responseText = await response.text();
   let result: (T & { detail?: unknown }) | null = null;
   try {
@@ -99,9 +107,11 @@ async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> 
     const upstreamVia = response.headers.get("x-jrifgh-upstream-via");
     const upstreamCache = response.headers.get("x-jrifgh-upstream-x-cache");
     const upstreamError = response.headers.get("x-jrifgh-upstream-x-amzn-errortype");
+    const failureStage = response.headers.get("x-jrifgh-failure-stage");
     const bodyHint = responseText && !detail ? responseText.slice(0, 240) : "";
     const diagnostics = [
       proxyReached ? "proxy=reached" : "proxy=not-confirmed",
+      failureStage ? `failure-stage=${failureStage}` : "",
       upstreamStatus ? `upstream=${upstreamStatus}` : "",
       upstreamServer ? `server=${upstreamServer}` : "",
       upstreamVia ? `via=${upstreamVia}` : "",
@@ -123,7 +133,11 @@ async function prepareVehiclePhoto(file: File): Promise<File> {
   try {
     const image = new Image();
     image.src = objectUrl;
-    await image.decode();
+    try {
+      await image.decode();
+    } catch {
+      throw new Error("Your iPad could not open the selected photo for compression. Please choose a JPEG or PNG copy from Photos and try again.");
+    }
 
     const maxDimension = 2200;
     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
