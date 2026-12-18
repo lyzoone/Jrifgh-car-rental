@@ -192,9 +192,14 @@ export default function AdminVehiclesPage() {
           cache: "no-store",
         },
       );
-      const uploadResult = await uploadResponse.json().catch(() => null);
+      const responseText = await uploadResponse.text().catch(() => "");
+      let uploadResult: { detail?: unknown } | null = null;
+      try {
+        uploadResult = JSON.parse(responseText) as { detail?: unknown };
+      } catch {
+        // Keep the raw response text for non-JSON server errors.
+      }
       if (!uploadResponse.ok) {
-        const responseText = await uploadResponse.clone().text().catch(() => "");
         const serverDetail =
           typeof uploadResult?.detail === "string"
             ? uploadResult.detail
