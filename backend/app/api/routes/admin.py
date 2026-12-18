@@ -915,8 +915,13 @@ def create_vehicle_with_photo(
             is_primary=True,
         )
         db.add(photo)
+        db.flush()
+
+        # Build the complete response while the transaction is still open.
+        # This forces the vehicle/photo relationship to load before commit,
+        # so a response-model construction error can still roll back the save.
+        vehicle_response = VehicleRead.model_validate(vehicle)
         db.commit()
-        db.refresh(vehicle)
     except ImageStorageError as exc:
         db.rollback()
         if uploaded_reference:
@@ -940,7 +945,7 @@ def create_vehicle_with_photo(
     # Do not generate a presigned GET URL during the save transaction's
     # response. The admin inventory only needs the saved record; photo URLs
     # are signed when the inventory is loaded normally.
-    return VehicleRead.model_validate(vehicle)
+    return vehicle_response
 
 
 @router.post(
