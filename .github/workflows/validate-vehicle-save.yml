@@ -73,7 +73,7 @@ jobs:
         run: PYTHONPATH="$GITHUB_WORKSPACE/backend" pytest -q
 
   frontend:
-    name: Vehicle save lint and production build
+    name: Frontend lint and production build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,7 +89,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Lint the changed vehicle admin page
-        run: npx eslint app/admin/vehicles/page.tsx
+      - name: Lint vehicle and homepage hero admin pages
+        run: npx eslint app/admin/vehicles/page.tsx app/admin/hero-images/page.tsx app/admin/dashboard/page.tsx app/page.tsx
       - name: Build production frontend
         run: npm run build
