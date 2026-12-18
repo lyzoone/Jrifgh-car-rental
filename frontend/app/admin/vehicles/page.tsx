@@ -313,7 +313,6 @@ export default function AdminVehiclesPage() {
         },
       );
 
-      let uploadedKey: string | null = null;
       let finalizeStarted = false;
       try {
         const uploadForm = new FormData();
@@ -328,7 +327,6 @@ export default function AdminVehiclesPage() {
           { method: "POST", body: uploadForm },
         );
 
-        uploadedKey = uploadTicket.key;
         let s3Response: Response;
         try {
           s3Response = await fetch(uploadTicket.upload_url, {
