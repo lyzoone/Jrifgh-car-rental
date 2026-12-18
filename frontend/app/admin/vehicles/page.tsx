@@ -175,40 +175,44 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Send the image through the authenticated JRIFGH API; the backend writes it to S3.
+      // Send the image directly to the backend API, bypassing the Amplify Next.js proxy.
+      // The shared .jrifghcar.com api_access_token cookie authenticates this cross-subdomain request.
       const uploadForm = new FormData();
       uploadForm.append("file", file);
+      uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
+      uploadForm.append("display_order", "0");
+      uploadForm.append("is_primary", "true");
 
-      uploadStage = "sending the image through JRIFGH to S3";
+      uploadStage = "sending the image directly to the JRIFGH backend";
       const uploadResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/store-in-s3`,
+        `https://api.jrifghcar.com/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
         {
           method: "POST",
-          credentials: "same-origin",
+          credentials: "include",
+          mode: "cors",
           body: uploadForm,
           cache: "no-store",
         },
       );
       const uploadText = await uploadResponse.text();
-      let uploadResult: { key?: string; detail?: unknown } = {};
+      let uploadResult: { id?: string; image_url?: string; detail?: unknown } = {};
       try {
         uploadResult = JSON.parse(uploadText) as typeof uploadResult;
       } catch {
         // Keep a readable message if the API did not return JSON.
       }
-      if (!uploadResponse.ok || !uploadResult.key) {
+      if (!uploadResponse.ok || !uploadResult.id) {
         const detail =
           typeof uploadResult.detail === "string" ? uploadResult.detail : uploadText.trim();
         throw new Error(
           detail
-            ? `S3 upload failed (HTTP ${uploadResponse.status}): ${detail.slice(0, 300)}`
-            : `S3 upload failed (HTTP ${uploadResponse.status}).`,
+            ? `Vehicle photo upload failed (HTTP ${uploadResponse.status}): ${detail.slice(0, 300)}`
+            : `Vehicle photo upload failed (HTTP ${uploadResponse.status}).`,
         );
       }
 
-      setNotice(
-        `Image uploaded to S3 successfully. S3 key: ${uploadResult.key}. It has not been attached to the fleet yet.`,
-      );
+      await loadVehicles();
+      setNotice(`Photo uploaded to S3 and attached to ${vehicle.name} successfully.`);
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown network error";
       setError(`${uploadStage}: ${reason}`);
