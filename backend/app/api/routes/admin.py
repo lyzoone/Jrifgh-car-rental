@@ -870,7 +870,7 @@ def get_vehicle_by_id(
     response_model=VehicleRead,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_vehicle_with_photo(
+def create_vehicle_with_photo(
     data_json: str = Form(...),
     file: UploadFile = File(...),
     alt_text: str | None = Form(default=None, max_length=255),
@@ -879,7 +879,12 @@ async def create_vehicle_with_photo(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Admin")),
 ):
-    """Create a vehicle and its required first photo in one request."""
+    """Create a vehicle and its required first photo in one request.
+
+    This endpoint deliberately uses a synchronous handler because SQLAlchemy
+    and boto3 are synchronous. FastAPI runs it in its worker threadpool rather
+    than blocking the ASGI event loop while the image is stored in S3.
+    """
     try:
         data = VehicleCreate.model_validate_json(data_json)
     except ValidationError as exc:
@@ -888,41 +893,54 @@ async def create_vehicle_with_photo(
             detail="Vehicle details contain invalid field values.",
         ) from exc
 
-    content = await file.read(MAX_IMAGE_BYTES + 1)
+    content = file.file.read(MAX_IMAGE_BYTES + 1)
     extension = _validate_image_upload(file.content_type, content)
 
     vehicle = Vehicle(**data.model_dump())
-    db.add(vehicle)
-    db.flush()
-    key = f"vehicles/{vehicle.id}/{uuid.uuid4().hex}{extension}"
-    reference = make_s3_reference(key)
-
+    uploaded_reference: str | None = None
     try:
+        db.add(vehicle)
+        db.flush()
+
+        key = f"vehicles/{vehicle.id}/{uuid.uuid4().hex}{extension}"
+        reference = make_s3_reference(key)
         upload_image(key, content, file.content_type)
+        uploaded_reference = reference
+
+        photo = VehiclePhoto(
+            vehicle_id=vehicle.id,
+            image_url=reference,
+            alt_text=alt_text or f"{vehicle.name} vehicle photo",
+            display_order=display_order,
+            is_primary=True,
+        )
+        db.add(photo)
+        db.commit()
+        db.refresh(vehicle)
     except ImageStorageError as exc:
         db.rollback()
+        if uploaded_reference:
+            try:
+                delete_image(uploaded_reference)
+            except ImageStorageError:
+                pass
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-    photo = VehiclePhoto(
-        vehicle_id=vehicle.id,
-        image_url=reference,
-        alt_text=alt_text or f"{vehicle.name} vehicle photo",
-        display_order=display_order,
-        is_primary=True,
-    )
-    db.add(photo)
-    try:
-        db.commit()
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        try:
-            delete_image(reference)
-        except ImageStorageError:
-            pass
-        raise
+        if uploaded_reference:
+            try:
+                delete_image(uploaded_reference)
+            except ImageStorageError:
+                pass
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Vehicle and photo could not be saved together. No vehicle was retained.",
+        ) from exc
 
-    db.refresh(vehicle)
-    return _vehicle_read(vehicle)
+    # Do not generate a presigned GET URL during the save transaction's
+    # response. The admin inventory only needs the saved record; photo URLs
+    # are signed when the inventory is loaded normally.
+    return VehicleRead.model_validate(vehicle)
 
 
 @router.post(
