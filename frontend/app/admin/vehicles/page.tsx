@@ -204,6 +204,7 @@ export default function AdminVehiclesPage() {
           typeof uploadResult?.detail === "string"
             ? uploadResult.detail
             : responseText.trim();
+        const proxyMarker = uploadResponse.headers.get("x-jrifgh-proxy-reached") || "missing";
         const upstreamDiagnostics = [
           "server",
           "via",
@@ -223,7 +224,7 @@ export default function AdminVehiclesPage() {
         throw new Error(
           serverDetail
             ? `Photo upload failed (HTTP ${uploadResponse.status}): ${serverDetail.slice(0, 500)}${upstreamDiagnostics ? ` [${upstreamDiagnostics}]` : ""}`
-            : `Photo upload failed (HTTP ${uploadResponse.status}); empty response.${upstreamDiagnostics ? ` Upstream: ${upstreamDiagnostics}` : " No upstream diagnostic headers were returned."}`,
+            : `Photo upload failed (HTTP ${uploadResponse.status}); empty response. Proxy marker: ${proxyMarker}.${upstreamDiagnostics ? ` Upstream: ${upstreamDiagnostics}` : " No upstream diagnostic headers were returned."}`,
         );
       }
 
