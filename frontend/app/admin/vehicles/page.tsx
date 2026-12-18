@@ -204,10 +204,26 @@ export default function AdminVehiclesPage() {
           typeof uploadResult?.detail === "string"
             ? uploadResult.detail
             : responseText.trim();
+        const upstreamDiagnostics = [
+          "server",
+          "via",
+          "x-cache",
+          "x-amzn-errortype",
+          "x-amzn-requestid",
+          "x-amz-cf-id",
+          "cf-ray",
+          "content-type",
+        ]
+          .map((name) => {
+            const value = uploadResponse.headers.get(`x-jrifgh-upstream-${name}`);
+            return value ? `${name}=${value}` : null;
+          })
+          .filter(Boolean)
+          .join("; ");
         throw new Error(
           serverDetail
-            ? `Photo upload failed (HTTP ${uploadResponse.status}): ${serverDetail.slice(0, 500)}`
-            : `Photo upload failed (HTTP ${uploadResponse.status}); the server returned no error details.`,
+            ? `Photo upload failed (HTTP ${uploadResponse.status}): ${serverDetail.slice(0, 500)}${upstreamDiagnostics ? ` [${upstreamDiagnostics}]` : ""}`
+            : `Photo upload failed (HTTP ${uploadResponse.status}); empty response.${upstreamDiagnostics ? ` Upstream: ${upstreamDiagnostics}` : " No upstream diagnostic headers were returned."}`,
         );
       }
 
