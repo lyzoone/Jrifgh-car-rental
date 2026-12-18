@@ -186,6 +186,9 @@ export default function AdminVehiclesPage() {
   }, []);
 
   useEffect(() => {
+    // Initial inventory fetch is an external-system synchronization.
+    // The async loader updates React state after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadVehicles();
   }, [loadVehicles]);
 
