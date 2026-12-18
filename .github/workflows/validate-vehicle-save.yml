@@ -54,6 +54,7 @@ jobs:
       ENVIRONMENT: testing
       JWT_SECRET_KEY: ci-only-test-secret-key-with-more-than-sixty-four-characters-never-used-in-production
       PUBLIC_APP_URL: https://www.jrifghcar.com
+      PYTHONPATH: ${{ github.workspace }}/backend
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
