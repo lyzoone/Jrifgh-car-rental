@@ -56,7 +56,7 @@ async function proxyRequest(
   if (method !== "GET" && method !== "HEAD") {
     if (
       method === "POST" &&
-      path.length >= 6 &&
+      path.length >= 5 &&
       path[0] === "admin" &&
       path[1] === "vehicles" &&
       path[path.length - 2] === "photos" &&
