@@ -84,10 +84,32 @@ async function postVehiclePhotoForm<T>(url: string, body: FormData): Promise<T> 
     body,
     cache: "no-store",
   });
-  const result = await response.json().catch(() => null) as (T & { detail?: unknown }) | null;
+  const responseText = await response.text();
+  let result: (T & { detail?: unknown }) | null = null;
+  try {
+    result = responseText ? JSON.parse(responseText) as T & { detail?: unknown } : null;
+  } catch {
+    result = null;
+  }
   if (!response.ok || !result) {
     const detail = typeof result?.detail === "string" ? result.detail : "";
-    throw new Error(detail || `JRIFGH photo request failed (HTTP ${response.status}).`);
+    const proxyReached = response.headers.get("x-jrifgh-proxy-reached");
+    const upstreamStatus = response.headers.get("x-jrifgh-upstream-status");
+    const upstreamServer = response.headers.get("x-jrifgh-upstream-server");
+    const upstreamVia = response.headers.get("x-jrifgh-upstream-via");
+    const upstreamCache = response.headers.get("x-jrifgh-upstream-x-cache");
+    const upstreamError = response.headers.get("x-jrifgh-upstream-x-amzn-errortype");
+    const bodyHint = responseText && !detail ? responseText.slice(0, 240) : "";
+    const diagnostics = [
+      proxyReached ? "proxy=reached" : "proxy=not-confirmed",
+      upstreamStatus ? `upstream=${upstreamStatus}` : "",
+      upstreamServer ? `server=${upstreamServer}` : "",
+      upstreamVia ? `via=${upstreamVia}` : "",
+      upstreamCache ? `cache=${upstreamCache}` : "",
+      upstreamError ? `edge=${upstreamError}` : "",
+      bodyHint ? `response=${bodyHint}` : "",
+    ].filter(Boolean).join("; ");
+    throw new Error(detail || `JRIFGH photo request failed (HTTP ${response.status}). ${diagnostics}`);
   }
   return result;
 }
