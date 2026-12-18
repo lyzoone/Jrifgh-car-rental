@@ -76,7 +76,7 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-async function postVehiclePhotoForm<T>(url: string, body: FormData): Promise<T> {
+async function postVehicleMultipart<T>(url: string, body: FormData): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
@@ -161,7 +161,7 @@ export default function AdminVehiclesPage() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploadingVehicleId, setUploadingVehicleId] = useState<string | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -239,57 +239,17 @@ export default function AdminVehiclesPage() {
     }
   }
 
-  async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
-    let uploadStage = "preparing the upload";
-    setError("");
-    setNotice(`Preparing ${file.name} for secure upload...`);
-    setUploadingVehicleId(vehicle.id);
-
-    try {
-      const contentType = file.type.toLowerCase();
-      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-        throw new Error("Please choose a JPEG, PNG, or WebP image.");
-      }
-      if (file.size < 1 || file.size > 20 * 1024 * 1024) {
-        throw new Error("Please choose an image smaller than 20 MB.");
-      }
-
-      // Amplify Hosting accepts requests up to 6 MB. Compress large iPad/camera
-      // photos in the browser so the multipart request stays safely below that limit.
-      const uploadFile = await prepareVehiclePhoto(file);
-
-      // Send the compressed image to the authenticated JRIFGH API through the
-      // same-origin Next.js proxy. The backend writes it to private S3 using its
-      // AWS role, so the iPad browser never connects to S3 or needs bucket CORS.
-      const uploadForm = new FormData();
-      uploadForm.append("file", uploadFile);
-      uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
-      uploadForm.append("display_order", "0");
-      uploadForm.append("is_primary", "true");
-
-      uploadStage = "sending the photo securely to the JRIFGH backend";
-      await postVehiclePhotoForm<{ id: string; image_url: string }>(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
-        uploadForm,
-      );
-
-      await loadVehicles();
-      setNotice(`Photo uploaded, verified, and attached to ${vehicle.name} successfully.`);
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : "Unknown network error";
-      setError(`${uploadStage}: ${reason}`);
-      setNotice("");
-    } finally {
-      setUploadingVehicleId(null);
-    }
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
     setNotice("");
 
+    if (!selectedPhoto) {
+      setError("Choose a vehicle photo before saving. The first photo is required.");
+      setSaving(false);
+      return;
+    }
     const payload = {
       name: form.name.trim(),
       brand: form.brand.trim(),
@@ -307,12 +267,16 @@ export default function AdminVehiclesPage() {
     };
 
     try {
-      const response = await fetch("/api/v1/admin/vehicles", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) throw new Error("Please choose a JPEG, PNG, or WebP image.");
+      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) throw new Error("Please choose an image smaller than 20 MB.");
+      const uploadFile = await prepareVehiclePhoto(selectedPhoto);
+      const createForm = new FormData();
+      createForm.append("data_json", JSON.stringify(payload));
+      createForm.append("file", uploadFile);
+      createForm.append("alt_text", payload.name + " vehicle photo");
+      createForm.append("display_order", "0");
+      createForm.append("is_primary", "true");
+      const response = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
       if (!response.ok) {
         const result = await response.json().catch(() => null);
         const detail = result?.detail;
@@ -325,8 +289,9 @@ export default function AdminVehiclesPage() {
       const created: Vehicle = await response.json();
       setVehicles((previous) => [...previous, created].sort((a, b) => a.name.localeCompare(b.name)));
       setForm(emptyForm);
+      setSelectedPhoto(null);
       setShowForm(false);
-      setNotice(`${created.name} was added to your fleet.`);
+      setNotice(`${created.name} and its primary photo were saved to your fleet.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Vehicle could not be saved.");
     } finally {
@@ -379,6 +344,11 @@ export default function AdminVehiclesPage() {
                 <label style={labelStyle}>Availability<select value={form.availability_status} onChange={(event) => updateField("availability_status", event.target.value as Vehicle["availability_status"])} style={fieldStyle}><option>Available</option><option>Rented</option><option>Maintenance</option></select></label>
               </div>
               <label style={{ ...labelStyle, marginTop: "15px" }}>Description (optional)<textarea rows={3} value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Describe the vehicle for customers" style={{ ...fieldStyle, resize: "vertical" }} /></label>
+              <label style={{ ...labelStyle, marginTop: "15px" }}>Primary vehicle photo (required)
+                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setSelectedPhoto(event.currentTarget.files?.[0] ?? null)} style={{ ...fieldStyle, padding: "9px" }} />
+                <span style={{ color: "#78858b", fontSize: "10px", fontWeight: 400 }}>JPEG, PNG, or WebP. Maximum original size: 20 MB.</span>
+                {selectedPhoto && <span style={{ color: "#087c8b", fontSize: "11px", fontWeight: 700 }}>Selected: {selectedPhoto.name}</span>}
+              </label>
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
                 <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
                 <button type="submit" disabled={saving} style={{ border: 0, borderRadius: "3px", padding: "12px 18px", background: saving ? "#9bb8bc" : "#087c8b", color: "#fff", fontSize: "10px", fontWeight: 800, cursor: saving ? "wait" : "pointer" }}>{saving ? "SAVING..." : "SAVE VEHICLE"}</button>
@@ -444,21 +414,6 @@ export default function AdminVehiclesPage() {
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2", color: "#66737b", fontSize: "10px" }}>{vehicle.availability_status}</td>
                     <td style={{ padding: "14px 11px", borderBottom: "1px solid #edf1f2" }}>
                       <div style={{ display: "flex", gap: "7px", alignItems: "center", flexWrap: "wrap" }}>
-                        <label style={{ position: "relative", display: "inline-block", overflow: "hidden", border: "1px solid #b9dadd", borderRadius: "3px", padding: "8px 10px", background: "#f4fbfb", color: "#087c8b", fontSize: "9px", fontWeight: 800, cursor: uploadingVehicleId === vehicle.id ? "wait" : "pointer", opacity: uploadingVehicleId === vehicle.id ? 0.6 : 1 }}>
-                          {uploadingVehicleId === vehicle.id ? "UPLOADING..." : "ADD PHOTO"}
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            disabled={uploadingVehicleId !== null}
-                            aria-label={`Add photo for ${vehicle.name}`}
-                            onChange={(event) => {
-                              const file = event.currentTarget.files?.[0];
-                              event.currentTarget.value = "";
-                              if (file) void uploadVehiclePhoto(vehicle, file);
-                            }}
-                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }}
-                          />
-                        </label>
                         <button type="button" onClick={() => void deleteVehicle(vehicle)} style={{ border: "1px solid #e7c9c6", borderRadius: "3px", padding: "8px 10px", background: "#fff", color: "#963b32", fontSize: "9px", fontWeight: 800, cursor: "pointer" }}>DELETE</button>
                       </div>
                     </td>
