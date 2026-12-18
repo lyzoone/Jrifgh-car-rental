@@ -52,10 +52,30 @@ async function proxyRequest(
   }
 
   const method = request.method.toUpperCase();
-  const body =
-    method === "GET" || method === "HEAD"
-      ? undefined
-      : await request.arrayBuffer();
+  let body: BodyInit | undefined;
+  if (method !== "GET" && method !== "HEAD") {
+    if (
+      method === "POST" &&
+      path.length >= 6 &&
+      path[0] === "admin" &&
+      path[1] === "vehicles" &&
+      path[path.length - 2] === "photos" &&
+      path[path.length - 1] === "upload" &&
+      request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
+    ) {
+      // Rebuild multipart data at the server boundary so the browser sends only
+      // one same-origin request and the backend performs the S3 PutObject.
+      const incomingForm = await request.formData();
+      const forwardedForm = new FormData();
+      for (const [name, value] of incomingForm.entries()) {
+        forwardedForm.append(name, value);
+      }
+      requestHeaders.delete("content-type");
+      body = forwardedForm;
+    } else {
+      body = await request.arrayBuffer();
+    }
+  }
 
   let upstream: Response;
   try {
