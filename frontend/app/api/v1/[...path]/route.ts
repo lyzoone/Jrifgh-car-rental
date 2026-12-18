@@ -46,10 +46,8 @@ async function proxyRequest(
   const trustedOriginByHost = new Map([
     ["www.jrifghcar.com", "https://www.jrifghcar.com"],
     ["jrifghcar.com", "https://jrifghcar.com"],
-    // The PR preview uses a separate Amplify hostname and its own host-only
-    // admin session cookie. Map only this exact preview host to the canonical
-    // site origin accepted by the production API's CSRF allowlist.
-    ["pr-3-57ph--jrifgh-car-rental.amplify.app", "https://www.jrifghcar.com"],
+    // Do not map Amplify PR previews to the live website origin. Their
+    // mutation requests must fail the production API's CSRF origin check.
   ]);
   const trustedOrigin = trustedOriginByHost.get(requestUrl.hostname.toLowerCase());
   if (trustedOrigin) {
