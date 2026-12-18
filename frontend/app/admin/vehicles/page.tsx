@@ -92,25 +92,6 @@ async function postVehiclePhotoForm<T>(url: string, body: FormData): Promise<T> 
   return result;
 }
 
-function putVehiclePhotoToS3(url: string, file: File): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("PUT", url, true);
-    request.timeout = 120000;
-    request.setRequestHeader("Content-Type", file.type);
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve();
-        return;
-      }
-      reject(new Error(`Private image storage rejected the upload (HTTP ${request.status}).`));
-    };
-    request.onerror = () => reject(new Error("The browser could not connect to private image storage. Check the bucket's allowed browser origins and PUT method."));
-    request.ontimeout = () => reject(new Error("The private image upload timed out."));
-    request.onabort = () => reject(new Error("The private image upload was interrupted."));
-    request.send(file);
-  });
-}
 
 async function prepareVehiclePhoto(file: File): Promise<File> {
   const maxUploadBytes = 3.5 * 1024 * 1024;
@@ -255,41 +236,19 @@ export default function AdminVehiclesPage() {
       // photos in the browser so the multipart request stays safely below that limit.
       const uploadFile = await prepareVehiclePhoto(file);
 
-      // Ask the authenticated backend for a short-lived, vehicle-scoped S3 URL.
-      // Only this small request passes through Amplify; the image bytes go directly to S3.
-      const uploadUrlForm = new FormData();
-      uploadUrlForm.append("content_type", uploadFile.type);
-      uploadUrlForm.append("file_size", String(uploadFile.size));
+      // Send the compressed image to the authenticated JRIFGH API through the
+      // same-origin Next.js proxy. The backend writes it to private S3 using its
+      // AWS role, so the iPad browser never connects to S3 or needs bucket CORS.
+      const uploadForm = new FormData();
+      uploadForm.append("file", uploadFile);
+      uploadForm.append("alt_text", `${vehicle.name} vehicle photo`);
+      uploadForm.append("display_order", "0");
+      uploadForm.append("is_primary", "true");
 
-      uploadStage = "requesting a secure image-storage URL";
-      const uploadTarget = await postVehiclePhotoForm<{
-        upload_url: string;
-        key: string;
-        content_type: string;
-      }>(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
-        uploadUrlForm,
-      );
-      if (!uploadTarget.upload_url || !uploadTarget.key || uploadTarget.content_type !== uploadFile.type) {
-        throw new Error("The backend returned an incomplete or mismatched secure upload target.");
-      }
-
-      uploadStage = "uploading the image directly to private storage";
-      await putVehiclePhotoToS3(uploadTarget.upload_url, uploadFile);
-
-      // The backend reads the object back, validates its real image signature,
-      // and only then creates the VehiclePhoto database record.
-      const finalizeForm = new FormData();
-      finalizeForm.append("key", uploadTarget.key);
-      finalizeForm.append("content_type", uploadTarget.content_type);
-      finalizeForm.append("alt_text", `${vehicle.name} vehicle photo`);
-      finalizeForm.append("display_order", "0");
-      finalizeForm.append("is_primary", "true");
-
-      uploadStage = "verifying the stored image and attaching it to the vehicle";
+      uploadStage = "sending the photo securely to the JRIFGH backend";
       await postVehiclePhotoForm<{ id: string; image_url: string }>(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/finalize-upload`,
-        finalizeForm,
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+        uploadForm,
       );
 
       await loadVehicles();
