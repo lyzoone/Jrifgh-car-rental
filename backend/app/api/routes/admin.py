@@ -1091,6 +1091,35 @@ def create_vehicle_photo(
 
 
 @router.post(
+    "/vehicles/{vehicle_id}/photos/store-in-s3",
+    status_code=status.HTTP_200_OK,
+)
+async def store_vehicle_photo_in_s3_only(
+    vehicle_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Store an image in private S3 without creating a VehiclePhoto database record."""
+    if db.get(Vehicle, vehicle_id) is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    extension = _validate_image_upload(file.content_type, content)
+    key = f"vehicles/{vehicle_id}/{uuid.uuid4().hex}{extension}"
+    try:
+        upload_image(key, content, file.content_type)
+    except ImageStorageError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "message": "Image uploaded to S3 successfully. It has not been attached to the fleet.",
+        "key": key,
+        "image_reference": make_s3_reference(key),
+        "content_type": file.content_type,
+        "size_bytes": len(content),
+    }
+
+
+@router.post(
     "/vehicles/{vehicle_id}/photos/upload-url",
     status_code=status.HTTP_200_OK,
 )
