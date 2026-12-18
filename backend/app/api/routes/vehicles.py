@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.models import HeroImage, Reservation, Vehicle
 from app.schemas.vehicle import VehicleRead
 from app.schemas.hero_image import HeroImageRead
-from app.services.image_storage import presigned_image_url
+from app.services.image_storage import ImageStorageError, presigned_image_url
 
 
 router = APIRouter(
@@ -21,16 +21,17 @@ router = APIRouter(
 
 def _vehicle_read(vehicle: Vehicle) -> VehicleRead:
     result = VehicleRead.model_validate(vehicle)
-    photos = [
-        photo.model_copy(
-            update={
-                "image_url": presigned_image_url(photo.image_url)
-                if photo.image_url.startswith("s3://")
-                else photo.image_url
-            }
-        )
-        for photo in result.photos
-    ]
+    photos = []
+    for photo in result.photos:
+        image_url = photo.image_url
+        if image_url.startswith("s3://"):
+            try:
+                image_url = presigned_image_url(image_url)
+            except ImageStorageError:
+                # Keep the vehicle visible even if one private image cannot be signed.
+                # An empty URL lets the frontend use its local vehicle fallback image.
+                image_url = ""
+        photos.append(photo.model_copy(update={"image_url": image_url}))
     return result.model_copy(update={"photos": photos})
 
 
