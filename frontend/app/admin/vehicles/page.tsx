@@ -174,25 +174,26 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Send the file through the same-origin API proxy. The backend writes
-      // directly to S3; this step deliberately does not create a fleet photo record.
+      // Send image bytes straight to the API hostname. This bypasses the
+      // Amplify/Next.js upload proxy; the API writes to S3 and does not create
+      // a VehiclePhoto database record.
       const uploadForm = new FormData();
       uploadForm.append("file", file);
 
       let response: Response;
       try {
         response = await fetch(
-          `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/store-in-s3`,
+          `https://api.jrifghcar.com/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/store-in-s3`,
           {
             method: "POST",
-            credentials: "same-origin",
+            credentials: "include",
             body: uploadForm,
             cache: "no-store",
           },
         );
       } catch (err) {
         const reason = err instanceof Error ? err.message : "network request failed";
-        throw new Error(`Could not reach JRIFGH image storage: ${reason}`);
+        throw new Error(`Direct connection to JRIFGH API failed: ${reason}`);
       }
 
       const responseText = await response.text();
