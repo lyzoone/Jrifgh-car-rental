@@ -974,11 +974,12 @@ def create_vehicle_with_database_photo(
     content_type = file.content_type or ""
     _validate_image_upload(content_type, content)
 
-    vehicle = Vehicle(**data.model_dump())
+    vehicle_id = uuid.uuid4()
+    vehicle = Vehicle(id=vehicle_id, **data.model_dump())
     photo_id = uuid.uuid4()
     photo = VehiclePhoto(
         id=photo_id,
-        vehicle_id=vehicle.id,
+        vehicle_id=vehicle_id,
         image_url=f"/api/v1/vehicles/photos/{photo_id}/image",
         image_data=content,
         content_type=content_type,
