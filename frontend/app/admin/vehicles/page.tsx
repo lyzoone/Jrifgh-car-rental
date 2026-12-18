@@ -162,7 +162,7 @@ export default function AdminVehiclesPage() {
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     setError("");
-    setNotice(`Uploading ${file.name} to secure storage...`);
+    setNotice(`Preparing secure S3 upload for ${file.name}...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
@@ -174,64 +174,58 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Use the same-origin API proxy so the browser sends the admin
-      // session cookie to www.jrifghcar.com; the proxy forwards it to the API.
-      // The backend stores the file in S3 and creates the database record.
-      const uploadRequest = new FormData();
-      uploadRequest.append("file", file);
-      uploadRequest.append("alt_text", vehicle.name);
-      uploadRequest.append("display_order", "0");
-      uploadRequest.append("is_primary", "true");
+      // Ask the API for a short-lived S3 URL, then upload the bytes directly
+      // from the browser to S3. Do not create the fleet photo record yet.
+      const apiBase = "https://api.jrifghcar.com/api/v1";
+      const urlRequest = new FormData();
+      urlRequest.append("content_type", contentType);
+      urlRequest.append("file_size", String(file.size));
 
-      const uploadResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+      const urlResponse = await fetch(
+        `${apiBase}/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
         {
           method: "POST",
-          credentials: "same-origin",
-          body: uploadRequest,
+          credentials: "include",
+          body: urlRequest,
           cache: "no-store",
         },
       );
-      const responseText = await uploadResponse.text().catch(() => "");
-      let uploadResult: { detail?: unknown } | null = null;
+      const urlText = await urlResponse.text();
+      let urlResult: { upload_url?: string; key?: string; detail?: unknown } = {};
       try {
-        uploadResult = JSON.parse(responseText) as { detail?: unknown };
+        urlResult = JSON.parse(urlText) as typeof urlResult;
       } catch {
-        // Keep the raw response text for non-JSON server errors.
+        // Report a readable error if the API did not return JSON.
       }
-      if (!uploadResponse.ok) {
-        const serverDetail =
-          typeof uploadResult?.detail === "string"
-            ? uploadResult.detail
-            : responseText.trim();
-        const proxyMarker = uploadResponse.headers.get("x-jrifgh-proxy-reached") || "missing";
-        const upstreamDiagnostics = [
-          "server",
-          "via",
-          "x-cache",
-          "x-amzn-errortype",
-          "x-amzn-requestid",
-          "x-amz-cf-id",
-          "cf-ray",
-          "content-type",
-        ]
-          .map((name) => {
-            const value = uploadResponse.headers.get(`x-jrifgh-upstream-${name}`);
-            return value ? `${name}=${value}` : null;
-          })
-          .filter(Boolean)
-          .join("; ");
+      if (!urlResponse.ok || !urlResult.upload_url || !urlResult.key) {
+        const detail =
+          typeof urlResult.detail === "string" ? urlResult.detail : urlText.trim();
         throw new Error(
-          serverDetail
-            ? `Photo upload failed (HTTP ${uploadResponse.status}): ${serverDetail.slice(0, 500)}${upstreamDiagnostics ? ` [${upstreamDiagnostics}]` : ""}`
-            : `Photo upload failed (HTTP ${uploadResponse.status}); empty response. Proxy marker: ${proxyMarker}.${upstreamDiagnostics ? ` Upstream: ${upstreamDiagnostics}` : " No upstream diagnostic headers were returned."}`,
+          detail
+            ? `Could not prepare S3 upload (HTTP ${urlResponse.status}): ${detail.slice(0, 300)}`
+            : `Could not prepare S3 upload (HTTP ${urlResponse.status}).`,
         );
       }
 
-      setNotice(`Photo for ${vehicle.name} uploaded and saved successfully.`);
-      await loadVehicles();
+      const s3Response = await fetch(urlResult.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: file,
+      });
+      if (!s3Response.ok) {
+        const detail = await s3Response.text().catch(() => "");
+        throw new Error(
+          detail
+            ? `S3 rejected the image (HTTP ${s3Response.status}): ${detail.slice(0, 300)}`
+            : `S3 rejected the image (HTTP ${s3Response.status}).`,
+        );
+      }
+
+      setNotice(
+        `Image uploaded to S3 successfully. S3 key: ${urlResult.key}. It has not been attached to the fleet yet.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Photo upload failed.");
+      setError(err instanceof Error ? err.message : "S3 image upload failed.");
     } finally {
       setUploadingVehicleId(null);
     }
