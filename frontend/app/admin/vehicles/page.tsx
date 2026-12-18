@@ -162,7 +162,7 @@ export default function AdminVehiclesPage() {
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     setError("");
-    setNotice(`Preparing upload for ${file.name}...`);
+    setNotice(`Uploading ${file.name} to secure storage...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
@@ -174,73 +174,32 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Ask the authenticated API for a short-lived S3 URL. The image bytes
-      // go directly to S3, avoiding the Amplify/CloudFront request-body limit.
+      // Send the image to the API host, not through Amplify and not from the
+      // browser to S3. The API validates the file, stores it in S3, and then
+      // creates the VehiclePhoto database record in one authenticated request.
+      const apiOrigin =
+        process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
       const uploadRequest = new FormData();
-      uploadRequest.append("content_type", contentType);
-      uploadRequest.append("file_size", String(file.size));
+      uploadRequest.append("file", file);
+      uploadRequest.append("alt_text", vehicle.name);
+      uploadRequest.append("display_order", "0");
+      uploadRequest.append("is_primary", "true");
 
-      const urlResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+      const uploadResponse = await fetch(
+        `${apiOrigin}/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
         {
           method: "POST",
-          credentials: "same-origin",
+          credentials: "include",
           body: uploadRequest,
           cache: "no-store",
         },
       );
-      const urlResult = await urlResponse.json().catch(() => null);
-      if (!urlResponse.ok) {
+      const uploadResult = await uploadResponse.json().catch(() => null);
+      if (!uploadResponse.ok) {
         throw new Error(
-          typeof urlResult?.detail === "string"
-            ? urlResult.detail
-            : `Could not prepare image upload (HTTP ${urlResponse.status}).`,
-        );
-      }
-      if (
-        typeof urlResult?.upload_url !== "string" ||
-        typeof urlResult?.key !== "string"
-      ) {
-        throw new Error("The server returned an invalid S3 upload response.");
-      }
-
-      setNotice(`Uploading ${file.name} directly to secure storage...`);
-      const s3Response = await fetch(urlResult.upload_url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": contentType,
-        },
-        body: file,
-      });
-      if (!s3Response.ok) {
-        throw new Error(
-          `Secure storage rejected the image (HTTP ${s3Response.status}). Check the S3 upload region and bucket CORS settings.`,
-        );
-      }
-
-      setNotice("Image uploaded. Saving it to the vehicle...");
-      const finalizeRequest = new FormData();
-      finalizeRequest.append("key", urlResult.key);
-      finalizeRequest.append("content_type", contentType);
-      finalizeRequest.append("alt_text", vehicle.name);
-      finalizeRequest.append("display_order", "0");
-      finalizeRequest.append("is_primary", "true");
-
-      const finalizeResponse = await fetch(
-        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/finalize-upload`,
-        {
-          method: "POST",
-          credentials: "same-origin",
-          body: finalizeRequest,
-          cache: "no-store",
-        },
-      );
-      const finalizeResult = await finalizeResponse.json().catch(() => null);
-      if (!finalizeResponse.ok) {
-        throw new Error(
-          typeof finalizeResult?.detail === "string"
-            ? finalizeResult.detail
-            : `The image uploaded, but could not be attached to the vehicle (HTTP ${finalizeResponse.status}).`,
+          typeof uploadResult?.detail === "string"
+            ? uploadResult.detail
+            : `Photo upload failed (HTTP ${uploadResponse.status}).`,
         );
       }
 
