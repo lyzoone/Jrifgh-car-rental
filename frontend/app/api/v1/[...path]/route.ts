@@ -38,6 +38,19 @@ async function proxyRequest(
   for (const name of HOP_BY_HOP_HEADERS) requestHeaders.delete(name);
   requestHeaders.delete("accept-encoding");
 
+  // This endpoint is same-origin with the JRIFGH website. Set the trusted
+  // browser origin explicitly so the backend CSRF middleware receives the
+  // canonical website origin even when an iOS browser/proxy omits Origin.
+  // Never synthesize an origin for an unapproved host.
+  const requestUrl = new URL(request.url);
+  const allowedWebsiteHosts = new Set([
+    "www.jrifghcar.com",
+    "jrifghcar.com",
+  ]);
+  if (allowedWebsiteHosts.has(requestUrl.hostname.toLowerCase())) {
+    requestHeaders.set("origin", requestUrl.origin);
+  }
+
   const method = request.method.toUpperCase();
   const body =
     method === "GET" || method === "HEAD"
