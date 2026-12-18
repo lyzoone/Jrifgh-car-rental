@@ -174,11 +174,9 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Send the image to the API host, not through Amplify and not from the
-      // browser to S3. The API validates the file, stores it in S3, and then
-      // creates the VehiclePhoto database record in one authenticated request.
-      const apiOrigin =
-        process.env.NODE_ENV === "production" ? "https://api.jrifghcar.com" : "";
+      // Use the same-origin API proxy so the browser sends the admin
+      // session cookie to www.jrifghcar.com; the proxy forwards it to the API.
+      // The backend stores the file in S3 and creates the database record.
       const uploadRequest = new FormData();
       uploadRequest.append("file", file);
       uploadRequest.append("alt_text", vehicle.name);
@@ -186,10 +184,10 @@ export default function AdminVehiclesPage() {
       uploadRequest.append("is_primary", "true");
 
       const uploadResponse = await fetch(
-        `${apiOrigin}/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
+        `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload`,
         {
           method: "POST",
-          credentials: "include",
+          credentials: "same-origin",
           body: uploadRequest,
           cache: "no-store",
         },
