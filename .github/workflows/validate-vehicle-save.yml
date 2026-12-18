@@ -11,6 +11,7 @@ on:
     branches: [unified-vehicle-photo-save]
     paths:
       - "frontend/**"
+      - "backend/**"
       - ".github/workflows/validate-vehicle-save.yml"
 
 permissions:
