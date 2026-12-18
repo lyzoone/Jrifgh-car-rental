@@ -57,13 +57,25 @@ async function proxyRequest(
       ? undefined
       : await request.arrayBuffer();
 
-  const upstream = await fetch(target, {
-    method,
-    headers: requestHeaders,
-    body,
-    cache: "no-store",
-    redirect: "manual",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(target, {
+      method,
+      headers: requestHeaders,
+      body,
+      cache: "no-store",
+      redirect: "manual",
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Unknown upstream connection error";
+    return Response.json(
+      { detail: `JRIFGH proxy could not reach the backend: ${reason.slice(0, 300)}` },
+      {
+        status: 502,
+        headers: { "x-jrifgh-proxy-reached": "yes" },
+      },
+    );
+  }
 
   const responseHeaders = new Headers();
   // Temporary routing marker: proves whether this Next.js proxy handled the request.
