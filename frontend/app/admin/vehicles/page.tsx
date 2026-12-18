@@ -262,9 +262,6 @@ export default function AdminVehiclesPage() {
       availability_status: form.availability_status,
     };
 
-    let createdVehicle: Vehicle | null = null;
-    let pendingUploadKey: string | null = null;
-    let photoAttached = false;
     try {
       if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) {
         throw new Error("Please choose a JPEG, PNG, or WebP image.");
@@ -273,45 +270,20 @@ export default function AdminVehiclesPage() {
         throw new Error("Please choose an image smaller than 20 MB.");
       }
 
-      // One Save action: create the vehicle, upload its selected photo directly
-      // to private S3, then attach the photo. Image bytes bypass the Amplify proxy.
+      // Save vehicle details and the required first photo in one backend request.
+      // The API validates and stores the photo before committing the vehicle.
       const uploadFile = await prepareVehiclePhoto(selectedPhoto);
-      createdVehicle = await requestApi<Vehicle>("/api/v1/admin/vehicles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const saveRequest = new FormData();
+      saveRequest.append("data_json", JSON.stringify(payload));
+      saveRequest.append("file", uploadFile, uploadFile.name);
+      saveRequest.append("alt_text", `${payload.name} vehicle photo`);
+      saveRequest.append("display_order", "0");
+      saveRequest.append("is_primary", "true");
 
-      const uploadRequest = new FormData();
-      uploadRequest.append("content_type", uploadFile.type);
-      uploadRequest.append("file_size", String(uploadFile.size));
-      const uploadPlan = await requestApi<{ upload_url: string; key: string; content_type: string }>(
-        `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/upload-url`,
-        { method: "POST", body: uploadRequest },
+      const savedVehicle = await requestApi<Vehicle>(
+        "/api/v1/admin/vehicles/with-photo",
+        { method: "POST", body: saveRequest },
       );
-      pendingUploadKey = uploadPlan.key;
-
-      const s3Response = await fetch(uploadPlan.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": uploadPlan.content_type },
-        body: uploadFile,
-      });
-      if (!s3Response.ok) {
-        throw new Error(`Private photo storage rejected the upload (HTTP ${s3Response.status}).`);
-      }
-
-      const finalizeRequest = new FormData();
-      finalizeRequest.append("key", uploadPlan.key);
-      finalizeRequest.append("content_type", uploadPlan.content_type);
-      finalizeRequest.append("alt_text", `${payload.name} vehicle photo`);
-      finalizeRequest.append("display_order", "0");
-      finalizeRequest.append("is_primary", "true");
-      await requestApi(
-        `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/finalize-upload`,
-        { method: "POST", body: finalizeRequest },
-      );
-      photoAttached = true;
-      pendingUploadKey = null;
 
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
@@ -319,35 +291,11 @@ export default function AdminVehiclesPage() {
       setShowForm(false);
       setNotice(
         inventoryRefreshed
-          ? `${createdVehicle.name} and its primary photo were saved and loaded into your fleet.`
-          : `${createdVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
+          ? `${savedVehicle.name} and its primary photo were saved and loaded into your fleet.`
+          : `${savedVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
       );
     } catch (err) {
-      let message = err instanceof Error ? err.message : "Vehicle could not be saved.";
-      if (createdVehicle && !photoAttached) {
-        if (pendingUploadKey) {
-          try {
-            const cleanup = new FormData();
-            cleanup.append("key", pendingUploadKey);
-            await requestApi(
-              `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}/photos/pending-upload`,
-              { method: "DELETE", body: cleanup },
-            );
-          } catch {
-            message += " The temporary photo could not be removed automatically.";
-          }
-        }
-        try {
-          await requestApi(
-            `/api/v1/admin/vehicles/${encodeURIComponent(createdVehicle.id)}`,
-            { method: "DELETE" },
-          );
-          await loadVehicles();
-        } catch {
-          message += " JRIFGH could not automatically remove the incomplete vehicle; check Fleet Inventory before retrying.";
-        }
-      }
-      setError(message);
+      setError(err instanceof Error ? err.message : "Vehicle and photo could not be saved.");
     } finally {
       setSaving(false);
     }
