@@ -162,7 +162,7 @@ export default function AdminVehiclesPage() {
 
   async function uploadVehiclePhoto(vehicle: Vehicle, file: File) {
     setError("");
-    setNotice(`Preparing secure S3 upload for ${file.name}...`);
+    setNotice(`Uploading ${file.name} to JRIFGH storage...`);
     setUploadingVehicleId(vehicle.id);
 
     try {
@@ -174,72 +174,50 @@ export default function AdminVehiclesPage() {
         throw new Error("The image must be smaller than 8 MB.");
       }
 
-      // Ask the API for a short-lived S3 URL, then upload the bytes directly
-      // from the browser to S3. Do not create the fleet photo record yet.
-      // Use the same-origin proxy so the admin session cookie is forwarded.
-      const urlRequest = new FormData();
-      urlRequest.append("content_type", contentType);
-      urlRequest.append("file_size", String(file.size));
+      // Send the file through the same-origin API proxy. The backend writes
+      // directly to S3; this step deliberately does not create a fleet photo record.
+      const uploadForm = new FormData();
+      uploadForm.append("file", file);
 
-      let urlResponse: Response;
+      let response: Response;
       try {
-        urlResponse = await fetch(
-          `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/upload-url`,
+        response = await fetch(
+          `/api/v1/admin/vehicles/${encodeURIComponent(vehicle.id)}/photos/store-in-s3`,
           {
             method: "POST",
             credentials: "same-origin",
-            body: urlRequest,
+            body: uploadForm,
             cache: "no-store",
           },
         );
       } catch (err) {
         const reason = err instanceof Error ? err.message : "network request failed";
-        throw new Error(`Could not reach the upload authorization service: ${reason}`);
-      }
-      const urlText = await urlResponse.text();
-      let urlResult: { upload_url?: string; key?: string; detail?: unknown } = {};
-      try {
-        urlResult = JSON.parse(urlText) as typeof urlResult;
-      } catch {
-        // Report a readable error if the API did not return JSON.
-      }
-      if (!urlResponse.ok || !urlResult.upload_url || !urlResult.key) {
-        const detail =
-          typeof urlResult.detail === "string" ? urlResult.detail : urlText.trim();
-        throw new Error(
-          detail
-            ? `Could not prepare S3 upload (HTTP ${urlResponse.status}): ${detail.slice(0, 300)}`
-            : `Could not prepare S3 upload (HTTP ${urlResponse.status}).`,
-        );
+        throw new Error(`Could not reach JRIFGH image storage: ${reason}`);
       }
 
-      let s3Response: Response;
+      const responseText = await response.text();
+      let result: { key?: string; message?: string; detail?: unknown } = {};
       try {
-        s3Response = await fetch(urlResult.upload_url, {
-          method: "PUT",
-          headers: { "Content-Type": contentType },
-          body: file,
-        });
-      } catch (err) {
-        const reason = err instanceof Error ? err.message : "network request failed";
-        throw new Error(
-          `The browser could not confirm the S3 upload: ${reason}. The image may or may not have reached S3; do not retry until we verify.`,
-        );
+        result = JSON.parse(responseText) as typeof result;
+      } catch {
+        // Preserve a readable diagnostic if the API did not return JSON.
       }
-      if (!s3Response.ok) {
-        const detail = await s3Response.text().catch(() => "");
+      if (!response.ok || !result.key) {
+        const detail =
+          typeof result.detail === "string" ? result.detail : responseText.trim();
         throw new Error(
           detail
-            ? `S3 rejected the image (HTTP ${s3Response.status}): ${detail.slice(0, 300)}`
-            : `S3 rejected the image (HTTP ${s3Response.status}).`,
+            ? `Image could not be saved (HTTP ${response.status}): ${detail.slice(0, 300)}`
+            : `Image could not be saved (HTTP ${response.status}).`,
         );
       }
 
       setNotice(
-        `Image uploaded to S3 successfully. S3 key: ${urlResult.key}. It has not been attached to the fleet yet.`,
+        `Image uploaded to S3 successfully. S3 key: ${result.key}. It has not been attached to the fleet yet.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "S3 image upload failed.");
+      setNotice("");
     } finally {
       setUploadingVehicleId(null);
     }
