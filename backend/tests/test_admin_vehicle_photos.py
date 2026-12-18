@@ -289,3 +289,46 @@ def test_admin_can_create_vehicle_and_primary_photo_in_one_request(
     assert saved["photos"][0]["image_url"].startswith("s3://vehicles/")
     assert db_session.query(Vehicle).filter_by(name="Dacia Duster").count() == 1
     assert db_session.query(VehiclePhoto).filter_by(vehicle_id=saved["id"]).count() == 1
+
+def test_admin_can_upload_vehicle_photo_to_database_without_s3(admin_client, db_session):
+    import json
+
+    payload = {
+        "name": "Uploaded Dacia Duster",
+        "brand": "Dacia",
+        "model": "Duster",
+        "category": "SUV",
+        "year": 2025,
+        "doors": 5,
+        "daily_rate": 450,
+        "transmission": "Manual",
+        "fuel_type": "Diesel",
+        "seats": 5,
+        "luggage_capacity": 4,
+        "description": "Uploaded directly from the admin dashboard.",
+        "availability_status": "Available",
+    }
+    image_bytes = bytes([0xFF, 0xD8, 0xFF]) + b"database-photo-bytes"
+
+    response = admin_client.post(
+        "/api/v1/admin/vehicles/with-photo-db",
+        data={"data_json": json.dumps(payload), "alt_text": "Duster front view"},
+        files={"file": ("duster.jpg", image_bytes, "image/jpeg")},
+    )
+
+    assert response.status_code == 201, response.text
+    saved = response.json()
+    assert saved["name"] == "Uploaded Dacia Duster"
+    assert len(saved["photos"]) == 1
+    photo = saved["photos"][0]
+    assert photo["is_primary"] is True
+    assert photo["image_url"].startswith("/api/v1/vehicles/photos/")
+
+    stored = db_session.query(VehiclePhoto).filter_by(vehicle_id=saved["id"]).one()
+    assert stored.image_data == image_bytes
+    assert stored.content_type == "image/jpeg"
+
+    image_response = admin_client.get(photo["image_url"])
+    assert image_response.status_code == 200
+    assert image_response.content == image_bytes
+    assert image_response.headers["content-type"].startswith("image/jpeg")
