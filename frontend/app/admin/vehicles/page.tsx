@@ -57,6 +57,29 @@ const vehicleStatuses: Vehicle["availability_status"][] = [
   "Maintenance",
 ];
 
+const vehicleImageOptions = [
+  { value: "/vehicles/dacia-duster-front.webp", label: "Dacia Duster — front view" },
+  { value: "/vehicles/dacia-duster-morocco.jpg", label: "Dacia Duster — Morocco" },
+  { value: "/vehicles/marrakech-atlas-duster.jpg", label: "Dacia Duster — Atlas / Marrakech" },
+  { value: "/vehicles/hyundai-suv-front.webp", label: "Hyundai SUV — front view" },
+  { value: "/vehicles/peugeot-208-front.webp", label: "Peugeot 208 — front view" },
+  { value: "/vehicles/renault-front.webp", label: "Renault — front view" },
+  { value: "/vehicles/renault-side.webp", label: "Renault — side view" },
+  { value: "/vehicles/IMG-20230206-WA0032.jpeg", label: "Fleet photo 1" },
+  { value: "/vehicles/IMG-20230206-WA0050.jpeg", label: "Fleet photo 2" },
+  { value: "/vehicles/IMG-20241208-WA0036.jpeg", label: "Fleet photo 3" },
+  { value: "/vehicles/IMG-20241208-WA0041.jpeg", label: "Fleet photo 4" },
+  { value: "/vehicles/IMG-20260201-WA0032.jpeg", label: "Fleet photo 5" },
+  { value: "/vehicles/IMG_0021.jpeg", label: "Fleet photo 6" },
+  { value: "/vehicles/IMG_0022.jpeg", label: "Fleet photo 7" },
+  { value: "/vehicles/IMG_0023.jpeg", label: "Fleet photo 8" },
+  { value: "/vehicles/IMG_0024.jpeg", label: "Fleet photo 9" },
+  { value: "/vehicles/IMG_0027.jpeg", label: "Fleet photo 10" },
+  { value: "/vehicles/IMG_0028.jpeg", label: "Fleet photo 11" },
+  { value: "/vehicles/IMG_1058.jpeg", label: "Fleet photo 12" },
+  { value: "/vehicles/IMG_1059.jpeg", label: "Fleet photo 13" },
+];
+
 const fieldStyle: React.CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
@@ -150,57 +173,13 @@ async function requestApi<T>(url: string, init: RequestInit = {}): Promise<T> {
   return result;
 }
 
-async function prepareVehiclePhoto(file: File): Promise<File> {
-  const maxUploadBytes = 3.5 * 1024 * 1024;
-  if (file.size <= maxUploadBytes) return file;
-
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = objectUrl;
-    try {
-      await image.decode();
-    } catch {
-      throw new Error("Your iPad could not open the selected photo for compression. Please choose a JPEG or PNG copy from Photos and try again.");
-    }
-
-    const maxDimension = 2200;
-    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Your browser could not prepare this photo for upload.");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    for (const quality of [0.86, 0.78, 0.7, 0.62, 0.55]) {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", quality),
-      );
-      if (blob && blob.size <= maxUploadBytes) {
-        const baseName = file.name.replace(/\\.[^.]+$/, "") || "vehicle-photo";
-        return new File([blob], `${baseName}.jpg`, {
-          type: "image/jpeg",
-          lastModified: Date.now(),
-        });
-      }
-    }
-    throw new Error("This photo is still too large after compression. Please choose a smaller image.");
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
 export default function AdminVehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [form, setForm] = useState<VehicleForm>(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+  const [selectedImagePath, setSelectedImagePath] = useState(vehicleImageOptions[0].value);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -282,12 +261,6 @@ export default function AdminVehiclesPage() {
     setError("");
     setNotice("");
 
-    if (!selectedPhoto) {
-      setError("Choose a vehicle photo before saving. The first photo is required.");
-      setSaving(false);
-      return;
-    }
-
     const payload = {
       name: form.name.trim(),
       brand: form.brand.trim(),
@@ -305,37 +278,49 @@ export default function AdminVehiclesPage() {
     };
 
     try {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type.toLowerCase())) {
-        throw new Error("Please choose a JPEG, PNG, or WebP image.");
-      }
-      if (selectedPhoto.size < 1 || selectedPhoto.size > 20 * 1024 * 1024) {
-        throw new Error("Please choose an image smaller than 20 MB.");
-      }
-
-      // Compress large photos, then send the vehicle and image together to
-      // FastAPI. The backend writes the image to private S3 using its ECS role;
-      // the browser never connects to S3 directly.
-      const uploadFile = await prepareVehiclePhoto(selectedPhoto);
-      const uploadForm = new FormData();
-      uploadForm.append("data_json", JSON.stringify(payload));
-      uploadForm.append("file", uploadFile, uploadFile.name);
-      uploadForm.append("alt_text", `${payload.name} vehicle photo`);
-      uploadForm.append("display_order", "0");
-      uploadForm.append("is_primary", "true");
-
+      // Create the vehicle record, then attach a photo already bundled with
+      // the website. No file upload, S3 request, or external storage is used.
       const savedVehicle = await requestApi<Vehicle>(
-        "/api/v1/admin/vehicles/with-photo",
-        { method: "POST", body: uploadForm },
+        "/api/v1/admin/vehicles",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
       );
+
+      try {
+        await requestApi(
+          `/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}/photos`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              vehicle_id: savedVehicle.id,
+              image_url: selectedImagePath,
+              alt_text: `${payload.name} vehicle photo`,
+              display_order: 0,
+              is_primary: true,
+            }),
+          },
+        );
+      } catch (photoError) {
+        // Do not leave a vehicle without its required first photo.
+        await fetch(`/api/v1/admin/vehicles/${encodeURIComponent(savedVehicle.id)}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+        }).catch(() => undefined);
+        throw photoError;
+      }
 
       const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
-      setSelectedPhoto(null);
+      setSelectedImagePath(vehicleImageOptions[0].value);
       setShowForm(false);
       setNotice(
         inventoryRefreshed
-          ? `${savedVehicle.name} and its primary photo were saved and loaded into your fleet.`
-          : `${savedVehicle.name} and its photo were saved. Use Refresh inventory to reload the fleet list.`,
+          ? `${savedVehicle.name} and its website photo were added to your fleet.`
+          : `${savedVehicle.name} and its website photo were saved. Use Refresh inventory to reload the fleet list.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Vehicle and photo could not be saved.");
@@ -372,7 +357,7 @@ export default function AdminVehiclesPage() {
         {showForm && (
           <section style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "22px", marginBottom: "22px" }}>
             <h2 style={{ margin: "0 0 6px", color: "#23323a", fontSize: "18px" }}>Add a vehicle</h2>
-            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and select its first photo. One Save action adds the vehicle and attaches its photo securely. The daily rate is in MAD.</p>
+            <p style={{ margin: "0 0 20px", color: "#78858b", fontSize: "11px", lineHeight: 1.7 }}>Enter the vehicle details and choose one of the photos already included in the JRIFGH website. No upload or S3 is needed. The daily rate is in MAD.</p>
             <form onSubmit={handleSubmit}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "15px" }}>
                 <label style={labelStyle}>Fleet display name<input required maxLength={100} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Dacia Duster" style={fieldStyle} /></label>
@@ -389,10 +374,12 @@ export default function AdminVehiclesPage() {
                 <label style={labelStyle}>Availability<select value={form.availability_status} onChange={(event) => updateField("availability_status", event.target.value as Vehicle["availability_status"])} style={fieldStyle}><option>Available</option><option>Rented</option><option>Maintenance</option></select></label>
               </div>
               <label style={{ ...labelStyle, marginTop: "15px" }}>Description (optional)<textarea rows={3} value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Describe the vehicle for customers" style={{ ...fieldStyle, resize: "vertical" }} /></label>
-              <label style={{ ...labelStyle, marginTop: "15px" }}>Primary vehicle photo (required)
-                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setSelectedPhoto(event.currentTarget.files?.[0] ?? null)} style={{ ...fieldStyle, padding: "9px" }} />
-                <span style={{ color: "#78858b", fontSize: "10px", fontWeight: 400 }}>JPEG, PNG, or WebP. Maximum original size: 20 MB.</span>
-                {selectedPhoto && <span style={{ color: "#087c8b", fontSize: "11px", fontWeight: 700 }}>Selected: {selectedPhoto.name}</span>}
+              <label style={{ ...labelStyle, marginTop: "15px" }}>Primary vehicle photo
+                <select required value={selectedImagePath} onChange={(event) => setSelectedImagePath(event.target.value)} style={fieldStyle}>
+                  {vehicleImageOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <span style={{ color: "#78858b", fontSize: "10px", fontWeight: 400 }}>Choose an existing image from the website’s public/vehicles folder.</span>
+                <img src={selectedImagePath} alt="Selected vehicle preview" style={{ display: "block", width: "100%", maxWidth: "360px", height: "190px", objectFit: "cover", borderRadius: "4px", marginTop: "8px" }} />
               </label>
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "18px" }}>
                 <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} style={{ border: "1px solid #d8e2e4", borderRadius: "3px", padding: "12px 16px", background: "#fff", color: "#52636b", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>CANCEL</button>
