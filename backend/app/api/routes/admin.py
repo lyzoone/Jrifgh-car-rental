@@ -1,5 +1,4 @@
 import uuid
-import json
 import hashlib
 import secrets
 from datetime import datetime, timezone, timedelta
