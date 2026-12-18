@@ -197,11 +197,13 @@ export default function AdminVehiclesPage() {
       }
       const data: Vehicle[] = await response.json();
       setVehicles(data);
+      return true;
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unknown browser network error";
       setError(
         `Vehicle inventory request failed before a server response. Browser detail: ${reason.slice(0, 160)}. This is the fleet-list request, not the photo-save request.`,
       );
+      return false;
     } finally {
       setLoading(false);
     }
@@ -294,11 +296,18 @@ export default function AdminVehiclesPage() {
       createForm.append("display_order", "0");
       createForm.append("is_primary", "true");
       const created = await postVehicleMultipart<Vehicle>("/api/v1/admin/vehicles/with-photo", createForm);
-      setVehicles((previous) => [...previous, created].sort((a, b) => a.name.localeCompare(b.name)));
+      // The create response contains the stable private s3:// reference.
+      // Reload inventory so the backend can return a short-lived, browser-usable
+      // presigned image URL before the new vehicle is shown in the admin fleet.
+      const inventoryRefreshed = await loadVehicles();
       setForm(emptyForm);
       setSelectedPhoto(null);
       setShowForm(false);
-      setNotice(`${created.name} and its primary photo were saved to your fleet.`);
+      setNotice(
+        inventoryRefreshed
+          ? `${created.name} and its primary photo were saved and loaded into your fleet.`
+          : `${created.name} and its photo were saved, but the fleet could not refresh. Use Refresh inventory before making another vehicle.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Vehicle could not be saved.");
     } finally {
