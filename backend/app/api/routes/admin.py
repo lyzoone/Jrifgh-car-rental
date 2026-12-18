@@ -1285,28 +1285,6 @@ def finalize_vehicle_photo_upload(
     return _photo_read(photo)
 
 
-@router.delete(
-    "/vehicles/{vehicle_id}/photos/pending-upload",
-    status_code=status.HTTP_200_OK,
-)
-def discard_pending_vehicle_photo_upload(
-    vehicle_id: uuid.UUID,
-    key: str = Form(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("Admin")),
-):
-    """Remove an uploaded S3 object when the one-click vehicle save cannot finish."""
-    if db.get(Vehicle, vehicle_id) is None:
-        raise HTTPException(status_code=404, detail="Vehicle not found.")
-    if not key.startswith(f"vehicles/{vehicle_id}/") or ".." in key.split("/"):
-        raise HTTPException(status_code=400, detail="Invalid pending vehicle photo.")
-    try:
-        delete_image(make_s3_reference(key))
-    except ImageStorageError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return {"message": "Pending vehicle photo removed."}
-
-
 @router.post(
     "/vehicles/{vehicle_id}/photos/upload",
     response_model=VehiclePhotoRead,
