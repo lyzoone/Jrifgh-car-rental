@@ -167,18 +167,6 @@ def get_vehicle_photo_image(photo_id: UUID, db: Session = Depends(get_db)):
     )
 
 
-@router.get("/{vehicle_id}", response_model=VehicleRead)
-def get_vehicle(vehicle_id: UUID, db: Session = Depends(get_db)):
-    statement = select(Vehicle).where(Vehicle.id == vehicle_id)
-    vehicle = db.scalar(statement)
-
-    if vehicle is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Vehicle not found",
-        )
-
-    return _vehicle_read(vehicle)
 
 
 @router.get("/homepage-content")
@@ -196,3 +184,17 @@ def get_public_homepage_content(db: Session = Depends(get_db)):
         "headline": item.headline,
         "description": item.description,
     }
+
+
+@router.get("/{vehicle_id}", response_model=VehicleRead)
+def get_vehicle(vehicle_id: UUID, db: Session = Depends(get_db)):
+    statement = select(Vehicle).where(Vehicle.id == vehicle_id)
+    vehicle = db.scalar(statement)
+
+    if vehicle is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Vehicle not found",
+        )
+
+    return _vehicle_read(vehicle)
