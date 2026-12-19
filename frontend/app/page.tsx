@@ -89,19 +89,27 @@ async function HomepageHeroVisual() {
   );
 }
 
-export default async function Home() {
+async function HomepageHeroCopy() {
   const heroContent = await getHomepageHeroContent();
   const headlineParts = heroContent.headline.split(". ");
+  return (
+    <div className="hero-copy">
+      <span className="kicker">{heroContent.tagline}</span>
+      <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : heroContent.headline}</h1>
+      <p>{heroContent.description}</p>
+      <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
+    </div>
+  );
+}
+
+export default function Home() {
   return (
     <main>
       <section className="hero">
         <div className="hero-shape shape-one" /><div className="hero-shape shape-two" />
-        <div className="hero-copy">
-          <span className="kicker">{heroContent.tagline}</span>
-          <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : heroContent.headline}</h1>
-          <p>{heroContent.description}</p>
-          <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
-        </div>
+        <Suspense fallback={<div className="hero-copy"><span className="kicker">{defaultHeroContent.tagline}</span><h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1><p>{defaultHeroContent.description}</p><div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div></div>}>
+          <HomepageHeroCopy />
+        </Suspense>
         <Suspense fallback={<div className="hero-visual"><div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="JRIFGH vehicle ready for a journey through Morocco" /></div><span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span></div>}>
           <HomepageHeroVisual />
         </Suspense>
