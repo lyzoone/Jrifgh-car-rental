@@ -39,7 +39,7 @@ async function VehicleDetailsPageContent({
         <div className="section-heading">
           <h2><VehicleText id="notFound" /></h2>
           <p><VehicleText id="notFoundText" /></p>
-          <a className="white-btn" href="/our-fleet">Back to Our Fleet</a>
+          <a className="white-btn" href="/our-fleet"><VehicleText id="back" /></a>
         </div>
       </main>
     );
