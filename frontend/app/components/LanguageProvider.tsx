@@ -74,6 +74,20 @@ const translations: Record<string, Record<Language, string>> = {
   "auth.createButton": { en: "Create Account", fr: "Créer un compte", ar: "إنشاء حساب" },
   "auth.already": { en: "Already have an account?", fr: "Vous avez déjà un compte ?", ar: "هل لديك حساب بالفعل؟" },
   "auth.goSignIn": { en: "Go to sign in", fr: "Aller à la connexion", ar: "الانتقال إلى تسجيل الدخول" },
+  "fleet.kicker": { en: "FIND THE RIGHT CAR FOR YOUR JOURNEY", fr: "TROUVEZ LA VOITURE IDÉALE POUR VOTRE VOYAGE", ar: "اعثر على السيارة المناسبة لرحلتك" },
+  "fleet.title": { en: "Our Fleet", fr: "Notre flotte", ar: "أسطولنا" },
+  "fleet.intro": { en: "Explore the vehicles in the JRIFGH fleet and choose the one that suits your trip.", fr: "Découvrez les véhicules de la flotte JRIFGH et choisissez celui qui convient à votre voyage.", ar: "اكتشف سيارات أسطول JRIFGH واختر السيارة المناسبة لرحلتك." },
+  "fleet.loading": { en: "Loading our fleet...", fr: "Chargement de notre flotte...", ar: "جارٍ تحميل أسطولنا..." },
+  "fleet.discoverKicker": { en: "READY TO HIT THE ROAD?", fr: "PRÊT À PRENDRE LA ROUTE ?", ar: "هل أنت مستعد للانطلاق؟" },
+  "fleet.discoverTitle": { en: "Your Morocco journey starts with the right car.", fr: "Votre voyage au Maroc commence avec la bonne voiture.", ar: "رحلتك في المغرب تبدأ باختيار السيارة المناسبة." },
+  "fleet.discoverText": { en: "Tell us your travel dates and preferred pick-up location. Our team can help you choose a vehicle.", fr: "Indiquez vos dates de voyage et votre lieu de prise en charge préféré. Notre équipe vous aidera à choisir un véhicule.", ar: "أخبرنا بمواعيد رحلتك وموقع الاستلام المفضل لديك. سيساعدك فريقنا في اختيار السيارة." },
+  "fleet.plan": { en: "Plan Your Rental", fr: "Planifier votre location", ar: "خطط لاستئجار سيارتك" },
+  "fleet.photoSoon": { en: "PHOTO COMING SOON", fr: "PHOTO À VENIR", ar: "الصورة قريباً" },
+  "fleet.viewDetails": { en: "View Details", fr: "Voir les détails", ar: "عرض التفاصيل" },
+  "fleet.perDay": { en: " / day", fr: " / jour", ar: " / اليوم" },
+  "fleet.loadError": { en: "We couldn’t load the fleet right now. Please try again shortly.", fr: "Nous ne pouvons pas charger la flotte pour le moment. Veuillez réessayer bientôt.", ar: "تعذر تحميل الأسطول حالياً. يرجى المحاولة مرة أخرى لاحقاً." },
+  "fleet.empty": { en: "Our vehicles are being added to the fleet. Please check back soon or contact us for assistance.", fr: "Nos véhicules sont en cours d’ajout à la flotte. Revenez bientôt ou contactez-nous pour obtenir de l’aide.", ar: "نعمل على إضافة السيارات إلى الأسطول. يرجى العودة قريباً أو التواصل معنا للمساعدة." },
+
 
 
   "footer.tagline": { en: "Reliable car rental for discovering Morocco at your own pace.", fr: "Une location de voiture fiable pour découvrir le Maroc à votre rythme.", ar: "تأجير سيارات موثوق لاكتشاف المغرب على راحتك." },
