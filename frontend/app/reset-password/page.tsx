@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { t } = useLanguage();
   const token = searchParams.get("token") || "";
 
   const [password, setPassword] = useState("");
@@ -21,15 +23,15 @@ function ResetPasswordForm() {
     setError("");
 
     if (!token) {
-      setError("Your reset link is missing its token. Request a new one.");
+      setError(t("reset.missing"));
       return;
     }
     if (password.length < 12) {
-      setError("Your password must contain at least 12 characters.");
+      setError(t("reset.short"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("The passwords do not match.");
+      setError(t("reset.mismatch"));
       return;
     }
 
@@ -53,7 +55,7 @@ function ResetPasswordForm() {
 
       setSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to reset your password.");
+      setError(err instanceof Error ? err.message : t("reset.error"));
     } finally {
       setLoading(false);
     }
@@ -81,26 +83,26 @@ function ResetPasswordForm() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">ACCOUNT SECURITY</span>
-          <h2>Reset Your Password</h2>
-          <p>Choose a new password for your JRIFGH account.</p>
+          <span className="kicker">{t("reset.kicker")}</span>
+          <h2>{t("reset.title")}</h2>
+          <p>{t("reset.intro")}</p>
         </div>
 
         <div style={{ maxWidth: "460px", margin: "0 auto", background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "30px" }}>
           {success ? (
             <div role="status">
-              <h3 style={{ color: "#087c8b" }}>Password updated successfully</h3>
+              <h3 style={{ color: "#087c8b" }}>{t("reset.success")}</h3>
               <p style={{ fontSize: "13px", lineHeight: 1.7, marginTop: "12px" }}>
-                Your password has been changed. You can now sign in with your new password.
+                {t("reset.successText")}
               </p>
               <Link href="/sign-in" className="primary-btn" style={{ display: "block", textAlign: "center", marginTop: "22px" }}>
-                Go to Sign In
+                {t("reset.goSignIn")}
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
               <label style={labelStyle}>
-                New password
+                {t("reset.new")}
                 <input
                   required
                   type="password"
@@ -109,13 +111,13 @@ function ResetPasswordForm() {
                   maxLength={128}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="At least 12 characters"
+                  placeholder={t("reset.hint")}
                   style={fieldStyle}
                 />
               </label>
 
               <label style={labelStyle}>
-                Confirm new password
+                {t("reset.confirm")}
                 <input
                   required
                   type="password"
@@ -124,7 +126,7 @@ function ResetPasswordForm() {
                   maxLength={128}
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Enter your new password again"
+                  placeholder={t("reset.again")}
                   style={fieldStyle}
                 />
               </label>
@@ -136,7 +138,7 @@ function ResetPasswordForm() {
               )}
 
               <button type="submit" className="primary-btn" disabled={loading || !token} style={{ width: "100%", border: 0, cursor: loading ? "wait" : "pointer", opacity: loading || !token ? 0.7 : 1, marginTop: "22px" }}>
-                {loading ? "Updating password..." : "Reset Password"}
+                {loading ? t("reset.updating") : t("reset.button")}
               </button>
             </form>
           )}
