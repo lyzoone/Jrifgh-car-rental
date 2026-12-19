@@ -49,7 +49,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: "16px", padding: "13px 0", borderBottom: "1px solid #edf1f2", fontSize: "14px" }}>
       <span style={{ color: "#718087" }}>{label}</span>
-      <strong style={{ color: "#263b43", textAlign: "right" }}>{value || t("checkout.notProvided")}</strong>
+      <strong style={{ color: "#263b43", textAlign: "right" }}>{value || "Not provided"}</strong>
     </div>
   );
 }
@@ -254,7 +254,7 @@ export default function CheckoutPage() {
                 <>
                   <DetailRow label={t("checkout.daily")} value={quote ? formatMad(Number(quote.daily_rate)) : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.duration")} value={quote ? `${quote.rental_days} ${quote.rental_days === 1 ? "day" : "days"}` : t("checkout.notAvailable")} />
-                  <DetailRow label={t("checkout.base")} value={quote ? formatMad(Number(quote.base_amount)) : "Unavailable"} />
+                  <DetailRow label={t("checkout.base")} value={quote ? formatMad(Number(quote.base_amount)) : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.discounts")} value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
                   <DetailRow label={t("checkout.charges")} value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
                   <DetailRow label={t("checkout.taxes")} value={quote ? formatMad(Number(quote.tax_amount)) : "Unavailable"} />
