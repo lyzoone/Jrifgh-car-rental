@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "../components/LanguageProvider";
 
 const fieldStyle = {
   width: "100%", padding: "13px 14px", border: "1px solid #d8e2e5",
@@ -61,6 +62,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export default function BookingPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [booking, setBooking] = useState<BookingDetails>(initialBooking);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
@@ -151,10 +153,10 @@ export default function BookingPage() {
   return (
     <main>
       <section style={{ background: "#edf6f7", padding: "58px 20px 48px", textAlign: "center" }}>
-        <span className="kicker">LET'S PLAN YOUR JOURNEY</span>
-        <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>Book Your Rental</h1>
+        <span className="kicker">{t("booking.kicker")}</span>
+        <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>{t("booking.title")}</h1>
         <p style={{ maxWidth: "650px", margin: "0 auto", color: "#61747b", lineHeight: 1.7 }}>
-          Choose your pickup and return locations from JRIFGH's service network and select a vehicle from the current fleet.
+          {t("booking.intro")}
         </p>
       </section>
 
@@ -167,75 +169,75 @@ export default function BookingPage() {
 
         <form onSubmit={continueToCheckout} style={{ background: "#fff", border: "1px solid #e1e9eb", borderRadius: "16px", padding: "clamp(20px, 4vw, 38px)", boxShadow: "0 12px 35px rgba(20, 57, 66, 0.06)" }}>
           <div style={{ marginBottom: "28px" }}>
-            <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>1. Your journey</h2>
-            <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>Where and when would you like to collect and return the car?</p>
+            <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>{t("booking.step1")}</h2>
+            <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>{t("booking.step1help")}</p>
           </div>
 
           {loadingOptions ? (
-            <p style={{ color: "#61747b", fontSize: "13px" }}>Loading JRIFGH locations and vehicles...</p>
+            <p style={{ color: "#61747b", fontSize: "13px" }}>{t("booking.load")}</p>
           ) : (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "20px" }}>
-                <Field label="Pick-up location">
+                <Field label={t("booking.pickup")}>
                   <select required value={booking.pickupLocationId} onChange={(e) => choosePickupLocation(e.target.value)} style={fieldStyle}>
-                    <option value="">Select pick-up location</option>
+                    <option value="">{t("booking.pickupSelect")}</option>
                     {pickupLocations.map((location) => (
                       <option key={location.id} value={location.id}>{location.name} — {location.city}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Return location">
+                <Field label={t("booking.return")}>
                   <select required value={booking.returnLocationId} onChange={(e) => chooseReturnLocation(e.target.value)} style={fieldStyle}>
-                    <option value="">Select return location</option>
+                    <option value="">{t("booking.returnSelect")}</option>
                     {returnLocations.map((location) => (
                       <option key={location.id} value={location.id}>{location.name} — {location.city}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Pick-up date"><input required type="date" value={booking.pickupDate} onChange={(e) => update("pickupDate", e.target.value)} style={fieldStyle} /></Field>
-                <Field label="Pick-up time"><input required type="time" value={booking.pickupTime} onChange={(e) => update("pickupTime", e.target.value)} style={fieldStyle} /></Field>
-                <Field label="Return date"><input required type="date" min={booking.pickupDate || undefined} value={booking.returnDate} onChange={(e) => update("returnDate", e.target.value)} style={fieldStyle} /></Field>
-                <Field label="Return time"><input required type="time" value={booking.returnTime} onChange={(e) => update("returnTime", e.target.value)} style={fieldStyle} /></Field>
+                <Field label={t("booking.pickupDate")}><input required type="date" value={booking.pickupDate} onChange={(e) => update("pickupDate", e.target.value)} style={fieldStyle} /></Field>
+                <Field label={t("booking.pickupTime")}><input required type="time" value={booking.pickupTime} onChange={(e) => update("pickupTime", e.target.value)} style={fieldStyle} /></Field>
+                <Field label={t("booking.returnDate")}><input required type="date" min={booking.pickupDate || undefined} value={booking.returnDate} onChange={(e) => update("returnDate", e.target.value)} style={fieldStyle} /></Field>
+                <Field label={t("booking.returnTime")}><input required type="time" value={booking.returnTime} onChange={(e) => update("returnTime", e.target.value)} style={fieldStyle} /></Field>
               </div>
 
               <div style={{ borderTop: "1px solid #e8eef0", margin: "32px 0 28px" }} />
               <div style={{ marginBottom: "20px" }}>
-                <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>2. Choose a vehicle</h2>
-                <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>Vehicles are loaded from the live JRIFGH fleet and only available vehicles are shown.</p>
+                <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>{t("booking.step2")}</h2>
+                <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>{t("booking.step2help")}</p>
               </div>
-              <Field label="Preferred vehicle">
+              <Field label={t("booking.vehicle")}>
                 <select required value={booking.vehicleId} onChange={(e) => chooseVehicle(e.target.value)} style={fieldStyle}>
-                  <option value="">Select a vehicle</option>
+                  <option value="">{t("booking.vehicleSelect")}</option>
                   {vehicles.map((vehicle) => (
                     <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
                   ))}
                 </select>
               </Field>
-              {vehicles.length === 0 && <p style={{ color: "#8a5b22", fontSize: "12px", marginTop: "9px" }}>There are currently no available vehicles listed. Please check back later.</p>}
+              {vehicles.length === 0 && <p style={{ color: "#8a5b22", fontSize: "12px", marginTop: "9px" }}>{t("booking.none")}</p>}
             </>
           )}
 
           <div style={{ borderTop: "1px solid #e8eef0", margin: "32px 0 28px" }} />
           <div style={{ marginBottom: "20px" }}>
-            <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>3. Your contact details</h2>
-            <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>We need these details to identify your request.</p>
+            <h2 style={{ color: "#123c49", fontSize: "23px", margin: "0 0 7px" }}>{t("booking.step3")}</h2>
+            <p style={{ color: "#718087", fontSize: "14px", margin: 0 }}>{t("booking.step3help")}</p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "20px" }}>
-            <Field label="Full name"><input required type="text" value={booking.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder="Your full name" style={fieldStyle} /></Field>
-            <Field label="Email address"><input required type="email" value={booking.email} onChange={(e) => update("email", e.target.value)} placeholder="you@example.com" style={fieldStyle} /></Field>
-            <Field label="Phone number"><input required type="tel" value={booking.phone} onChange={(e) => update("phone", e.target.value)} placeholder="Your phone number" style={fieldStyle} /></Field>
+            <Field label={t("booking.fullName")}><input required type="text" value={booking.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder={t("booking.fullNamePlaceholder")} style={fieldStyle} /></Field>
+            <Field label={t("booking.email")}><input required type="email" value={booking.email} onChange={(e) => update("email", e.target.value)} placeholder="you@example.com" style={fieldStyle} /></Field>
+            <Field label={t("booking.phone")}><input required type="tel" value={booking.phone} onChange={(e) => update("phone", e.target.value)} placeholder={t("booking.phonePlaceholder")} style={fieldStyle} /></Field>
           </div>
           <div style={{ marginTop: "20px" }}>
-            <Field label="Additional information (optional)">
-              <textarea rows={4} value={booking.notes} onChange={(e) => update("notes", e.target.value)} placeholder="Flight details, delivery requests, or questions..." style={{ ...fieldStyle, resize: "vertical" }} />
+            <Field label={t("booking.extra")}>
+              <textarea rows={4} value={booking.notes} onChange={(e) => update("notes", e.target.value)} placeholder={t("booking.extraPlaceholder")} style={{ ...fieldStyle, resize: "vertical" }} />
             </Field>
           </div>
 
           <div style={{ background: "#f1f7f8", borderRadius: "10px", padding: "16px", marginTop: "26px", color: "#526970", fontSize: "13px", lineHeight: 1.7 }}>
-            <strong style={{ color: "#174c58" }}>Development step:</strong> Pickup locations, return locations, and vehicles now come from the JRIFGH database. Continuing saves a temporary review draft in this browser only; it does not create a reservation or take payment yet.
+            <strong style={{ color: "#174c58" }}>{t("booking.noticeTitle")}</strong> {t("booking.notice")}
           </div>
           <button type="submit" disabled={loadingOptions || !!loadError || vehicles.length === 0 || pickupLocations.length === 0 || returnLocations.length === 0} style={{ marginTop: "22px", width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: loadingOptions || !!loadError || vehicles.length === 0 || pickupLocations.length === 0 || returnLocations.length === 0 ? "#a9c2c7" : "#08717d", color: "#fff", fontSize: "15px", fontWeight: 700, cursor: loadingOptions || !!loadError || vehicles.length === 0 || pickupLocations.length === 0 || returnLocations.length === 0 ? "not-allowed" : "pointer" }}>
-            Continue to Checkout
+            {t("booking.continue")}
           </button>
         </form>
       </section>
