@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
+import { LanguageProvider } from "./components/LanguageProvider";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -17,11 +18,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
-        <Suspense fallback={<div style={{ minHeight: 72 }} />}>
-          <Header />
-        </Suspense>
-        {children}
-        <Footer />
+        <LanguageProvider>
+          <Suspense fallback={<div style={{ minHeight: 72 }} />}>
+            <Header />
+          </Suspense>
+          {children}
+          <Footer />
+        </LanguageProvider>
       </body>
     </html>
   );
