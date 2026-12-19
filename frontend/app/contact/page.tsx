@@ -1,5 +1,8 @@
+"use client";
 import SiteText from "../components/SiteText";
+import { useLanguage } from "../components/LanguageProvider";
 export default function ContactPage() {
+  const { t } = useLanguage();
   return (
     <main className="contact-page">
       <section className="contact-hero">
@@ -21,12 +24,12 @@ export default function ContactPage() {
           <h2 id="contact-form-title"><SiteText id="contact.help" /></h2>
           <p><SiteText id="contact.formIntro" /></p>
           <form><div className="contact-form-grid">
-            <label><SiteText id="contact.fullName" /><input type="text" name="name" placeholder="<SiteText id="contact.namePlaceholder" />" autoComplete="name" required /></label>
+            <label><SiteText id="contact.fullName" /><input type="text" name="name" placeholder={t("contact.namePlaceholder")} autoComplete="name" required /></label>
             <label><SiteText id="contact.email" /><input type="email" name="email" placeholder="you@example.com" autoComplete="email" required /></label>
-            <label><SiteText id="contact.phone" /> <span><SiteText id="contact.optional" /></span><input type="tel" name="phone" placeholder="<SiteText id="contact.phonePlaceholder" />" autoComplete="tel" /></label>
+            <label><SiteText id="contact.phone" /> <span><SiteText id="contact.optional" /></span><input type="tel" name="phone" placeholder={t("contact.phonePlaceholder")} autoComplete="tel" /></label>
             <label><SiteText id="contact.subject" /><select name="subject" defaultValue="" required><option value="" disabled><SiteText id="contact.choose" /></option><option value="rental-enquiry"><SiteText id="contact.rental" /></option><option value="vehicle-information"><SiteText id="contact.vehicle" /></option><option value="existing-request"><SiteText id="contact.existing" /></option><option value="other"><SiteText id="contact.other" /></option></select></label>
-            <label className="contact-message-field"><SiteText id="contact.message" /><textarea name="message" rows={5} placeholder="<SiteText id="contact.messagePlaceholder" />" required /></label>
-          </div><button className="contact-submit" type="button" disabled>Send message</button><p className="contact-form-note"><SiteText id="contact.message" /> submission will be activated when the website backend is connected.</p></form>
+            <label className="contact-message-field"><SiteText id="contact.message" /><textarea name="message" rows={5} placeholder={t("contact.messagePlaceholder")} required /></label>
+          </div><button className="contact-submit" type="button" disabled><SiteText id="contact.send" /></button><p className="contact-form-note"><SiteText id="contact.disabled" /></p></form>
         </section>
       </section>
     </main>
