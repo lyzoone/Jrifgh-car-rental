@@ -3,11 +3,7 @@ import VehicleImage from "./components/VehicleImage";
 import HomeCopy from "./components/HomeCopy";
 import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../lib/vehicles";
 
-const benefits = [
-  ["01", "<HomeCopy id="benefit1" />", "<HomeCopy id="benefit1Text" />"],
-  ["02", "<HomeCopy id="benefit2" />", "<HomeCopy id="benefit2Text" />"],
-  ["03", "<HomeCopy id="benefit3" />", "<HomeCopy id="benefit3Text" />"],
-];
+const benefits = ["01", "02", "03"];
 
 const reviews = [
   ["“", "The booking was simple and the team made collecting the car in Rabat easy. A great way to explore Morocco.", "Sarah M.", "United Kingdom"],
@@ -108,7 +104,7 @@ export default function Home() {
     <main>
       <section className="hero">
         <div className="hero-shape shape-one" /><div className="hero-shape shape-two" />
-        <Suspense fallback={<div className="hero-copy"><span className="kicker">{defaultHeroContent.tagline}</span><h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1><p>{defaultHeroContent.description}</p><div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div></div>}>
+        <Suspense fallback={<div className="hero-copy"><span className="kicker">{defaultHeroContent.tagline}</span><h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1><p>{defaultHeroContent.description}</p><div className="hero-actions"><a className="primary-btn" href="/booking"><HomeCopy id="bookNow" /></a><a className="outline-btn" href="#fleet"><HomeCopy id="seeCars" /></a></div></div>}>
           <HomepageHeroCopy />
         </Suspense>
         <Suspense fallback={<div className="hero-visual"><div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="JRIFGH vehicle ready for a journey through Morocco" /></div><span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span></div>}>
@@ -123,7 +119,7 @@ export default function Home() {
           <div className="booking-field"><label htmlFor="pickup-time"><HomeCopy id="time" /></label><input id="pickup-time" type="time" /></div>
           <div className="booking-field"><label htmlFor="drop-location"><HomeCopy id="drop" /></label><select id="drop-location" defaultValue="Rabat"><option>Rabat</option><option>Temara</option><option>Casablanca</option><option>Marrakech</option><option>Agadir</option><option>Fes</option></select></div>
           <div className="booking-field"><label htmlFor="return-date"><HomeCopy id="returnDate" /></label><input id="return-date" type="date" /></div>
-          <div className="booking-field"><label htmlFor="return-time">TIME</label><input id="return-time" type="time" /></div>
+          <div className="booking-field"><label htmlFor="return-time"><HomeCopy id="time" /></label><input id="return-time" type="time" /></div>
           <button type="submit"><HomeCopy id="search" /> <span>→</span></button>
         </form>
       </section>
@@ -132,7 +128,7 @@ export default function Home() {
         <div className="section-heading"><span className="kicker"><HomeCopy id="whyKicker" /></span><h2><HomeCopy id="whyTitle" /></h2><p><HomeCopy id="whyIntro" /></p></div>
         <div className="why-layout">
           <div className="why-photo"><img src="/vehicles/morocco-coast.jpg" alt="Moroccan Atlantic coast and coastal scenery" /><span className="photo-label"><HomeCopy id="ready" /></span></div>
-          <div className="benefit-list">{benefits.map(([number,title,description])=><article className="benefit" key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div>
+          <div className="benefit-list">{benefits.map((number, index)=><article className="benefit" key={number}><span>{number}</span><div><h3><HomeCopy id={index === 0 ? "benefit1" : index === 1 ? "benefit2" : "benefit3"} /></h3><p><HomeCopy id={index === 0 ? "benefit1Text" : index === 1 ? "benefit2Text" : "benefit3Text"} /></p></div></article>)}</div>
         </div>
       </section>
 
