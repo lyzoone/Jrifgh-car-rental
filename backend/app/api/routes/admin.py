@@ -1483,7 +1483,7 @@ def get_hero_images(
     return [
         HeroImageRead(
             id=item.id,
-            image_url=presigned_image_url(item.image_key),
+            image_url=(f"/api/v1/vehicles/hero-images/{item.id}/image" if item.image_data is not None else presigned_image_url(item.image_key)),
             alt_text=item.alt_text,
             display_order=item.display_order,
             is_active=item.is_active,
@@ -1529,12 +1529,34 @@ async def upload_hero_image(
     db.refresh(item)
     return HeroImageRead(
         id=item.id,
-        image_url=presigned_image_url(item.image_key),
+        image_url=(f"/api/v1/vehicles/hero-images/{item.id}/image" if item.image_data is not None else presigned_image_url(item.image_key)),
         alt_text=item.alt_text,
         display_order=item.display_order,
         is_active=item.is_active,
         created_at=item.created_at,
     )
+
+
+@router.post(
+    "/hero-images/upload-db",
+    response_model=HeroImageRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_hero_image_to_database(
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Save a homepage hero image in PostgreSQL without using S3."""
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    _validate_image_upload(file.content_type, content)
+    db.query(HeroImage).update({HeroImage.is_active: False})
+    item = HeroImage(image_key=None, image_data=content, content_type=file.content_type, alt_text=alt_text, display_order=0, is_active=True)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return HeroImageRead(id=item.id, image_url=f"/api/v1/vehicles/hero-images/{item.id}/image", alt_text=item.alt_text, display_order=item.display_order, is_active=item.is_active, created_at=item.created_at)
 
 
 @router.patch(
@@ -1551,13 +1573,17 @@ def update_hero_image(
     item = db.get(HeroImage, image_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Hero image not found.")
-    for field, value in data.model_dump(exclude_unset=True).items():
+    updates = data.model_dump(exclude_unset=True)
+    if updates.get("is_active") is True:
+        db.query(HeroImage).filter(HeroImage.id != item.id).update({HeroImage.is_active: False})
+        updates["display_order"] = 0
+    for field, value in updates.items():
         setattr(item, field, value)
     db.commit()
     db.refresh(item)
     return HeroImageRead(
         id=item.id,
-        image_url=presigned_image_url(item.image_key),
+        image_url=(f"/api/v1/vehicles/hero-images/{item.id}/image" if item.image_data is not None else presigned_image_url(item.image_key)),
         alt_text=item.alt_text,
         display_order=item.display_order,
         is_active=item.is_active,
@@ -1578,12 +1604,14 @@ def delete_hero_image(
     if item is None:
         raise HTTPException(status_code=404, detail="Hero image not found.")
     reference = item.image_key
+    uses_database_storage = item.image_data is not None
     db.delete(item)
     db.commit()
-    try:
-        delete_image(reference)
-    except ImageStorageError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if reference and not uses_database_storage:
+        try:
+            delete_image(reference)
+        except ImageStorageError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"message": "Hero image deleted."}
 
 

@@ -46,7 +46,7 @@ def list_active_hero_images(db: Session = Depends(get_db)):
     return [
         HeroImageRead(
             id=item.id,
-            image_url=presigned_image_url(item.image_key),
+            image_url=(f"/api/v1/vehicles/hero-images/{item.id}/image" if item.image_data is not None else presigned_image_url(item.image_key)),
             alt_text=item.alt_text,
             display_order=item.display_order,
             is_active=item.is_active,
@@ -54,6 +54,15 @@ def list_active_hero_images(db: Session = Depends(get_db)):
         )
         for item in images
     ]
+
+
+@router.get("/hero-images/{image_id}/image")
+def get_hero_image(image_id: UUID, db: Session = Depends(get_db)):
+    """Serve a homepage hero image stored directly in PostgreSQL."""
+    item = db.get(HeroImage, image_id)
+    if item is None or item.image_data is None or item.content_type is None:
+        raise HTTPException(status_code=404, detail="Hero image not found.")
+    return Response(content=item.image_data, media_type=item.content_type, headers={"Cache-Control": "public, max-age=300"})
 
 
 @router.get("/", response_model=list[VehicleRead])
