@@ -39,6 +39,24 @@ async function getApprovedReviews(): Promise<PublicReview[]> {
   }
 }
 
+type HomepageHeroContent = { tagline: string; headline: string; description: string };
+
+const defaultHeroContent: HomepageHeroContent = {
+  tagline: "RENT. EXPLORE. EXPERIENCE.",
+  headline: "YOUR JOURNEY. YOUR MOROCCO.",
+  description: "Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.",
+};
+
+async function getHomepageHeroContent(): Promise<HomepageHeroContent> {
+  const configuredUrl = process.env.JRIFGH_API_URL || "http://127.0.0.1:8000";
+  const apiBaseUrl = configuredUrl.endsWith("/") ? configuredUrl.slice(0, -1) : configuredUrl;
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/vehicles/homepage-content`, { cache: "no-store" });
+    if (!response.ok) return defaultHeroContent;
+    return { ...defaultHeroContent, ...await response.json() };
+  } catch { return defaultHeroContent; }
+}
+
 type HeroImage = {
   image_url: string;
   alt_text: string | null;
@@ -71,17 +89,27 @@ async function HomepageHeroVisual() {
   );
 }
 
+async function HomepageHeroCopy() {
+  const heroContent = await getHomepageHeroContent();
+  const headlineParts = heroContent.headline.split(". ");
+  return (
+    <div className="hero-copy">
+      <span className="kicker">{heroContent.tagline}</span>
+      <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : heroContent.headline}</h1>
+      <p>{heroContent.description}</p>
+      <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <main>
       <section className="hero">
         <div className="hero-shape shape-one" /><div className="hero-shape shape-two" />
-        <div className="hero-copy">
-          <span className="kicker">RENT. EXPLORE. EXPERIENCE.</span>
-          <h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1>
-          <p>Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.</p>
-          <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
-        </div>
+        <Suspense fallback={<div className="hero-copy"><span className="kicker">{defaultHeroContent.tagline}</span><h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1><p>{defaultHeroContent.description}</p><div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div></div>}>
+          <HomepageHeroCopy />
+        </Suspense>
         <Suspense fallback={<div className="hero-visual"><div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="JRIFGH vehicle ready for a journey through Morocco" /></div><span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span></div>}>
           <HomepageHeroVisual />
         </Suspense>

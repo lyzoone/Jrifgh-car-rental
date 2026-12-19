@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import HeroImage, Reservation, Vehicle, VehiclePhoto
+from app.models import HeroImage, HomepageContent, Reservation, Vehicle, VehiclePhoto
 from app.schemas.vehicle import VehicleRead
 from app.schemas.hero_image import HeroImageRead
 from app.services.image_storage import ImageStorageError, presigned_image_url
@@ -165,6 +165,25 @@ def get_vehicle_photo_image(photo_id: UUID, db: Session = Depends(get_db)):
         media_type=photo.content_type,
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
+
+
+
+
+@router.get("/homepage-content")
+def get_public_homepage_content(db: Session = Depends(get_db)):
+    """Return the public homepage hero text."""
+    item = db.get(HomepageContent, 1)
+    if item is None:
+        return {
+            "tagline": "RENT. EXPLORE. EXPERIENCE.",
+            "headline": "YOUR JOURNEY. YOUR MOROCCO.",
+            "description": "Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.",
+        }
+    return {
+        "tagline": item.tagline,
+        "headline": item.headline,
+        "description": item.description,
+    }
 
 
 @router.get("/{vehicle_id}", response_model=VehicleRead)
