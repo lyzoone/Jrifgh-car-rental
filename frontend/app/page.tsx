@@ -91,13 +91,14 @@ async function HomepageHeroVisual() {
 
 export default async function Home() {
   const heroContent = await getHomepageHeroContent();
+  const headlineParts = heroContent.headline.split(". ");
   return (
     <main>
       <section className="hero">
         <div className="hero-shape shape-one" /><div className="hero-shape shape-two" />
         <div className="hero-copy">
           <span className="kicker">{heroContent.tagline}</span>
-          <h1>{heroContent.headline}</h1>
+          <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : heroContent.headline}</h1>
           <p>{heroContent.description}</p>
           <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
         </div>
