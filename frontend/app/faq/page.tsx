@@ -1,37 +1,13 @@
 import SiteText from "../components/SiteText";
 const questions = [
-  {
-    question: "<SiteText id="faq.q1" />",
-    answer: "<SiteText id="faq.a1" />",
-  },
-  {
-    question: "<SiteText id="faq.q2" />",
-    answer: "<SiteText id="faq.a2" />",
-  },
-  {
-    question: "<SiteText id="faq.q3" />",
-    answer: "<SiteText id="faq.a3" />",
-  },
-  {
-    question: "<SiteText id="faq.q4" />",
-    answer: "<SiteText id="faq.a4" />",
-  },
-  {
-    question: "<SiteText id="faq.q5" />",
-    answer: "<SiteText id="faq.a5" />",
-  },
-  {
-    question: "<SiteText id="faq.q6" />",
-    answer: "<SiteText id="faq.a6" />",
-  },
-  {
-    question: "<SiteText id="faq.q7" />",
-    answer: "<SiteText id="faq.a7" />",
-  },
-  {
-    question: "<SiteText id="faq.q8" />",
-    answer: "<SiteText id="faq.a8" />",
-  },
+  { question: "faq.q1", answer: "faq.a1" },
+  { question: "faq.q2", answer: "faq.a2" },
+  { question: "faq.q3", answer: "faq.a3" },
+  { question: "faq.q4", answer: "faq.a4" },
+  { question: "faq.q5", answer: "faq.a5" },
+  { question: "faq.q6", answer: "faq.a6" },
+  { question: "faq.q7", answer: "faq.a7" },
+  { question: "faq.q8", answer: "faq.a8" }
 ];
 
 export default function FAQPage() {
@@ -46,12 +22,12 @@ export default function FAQPage() {
 
         <div className="benefit-list">
           {questions.map((item, index) => (
-            <details className="benefit" key={item.question}>
+            <details className="benefit" key=<SiteText id={item.question} />>
               <summary style={{ cursor: "pointer", fontWeight: 700, color: "#123b46" }}>
                 {item.question}
               </summary>
               <p style={{ margin: "12px 0 0", color: "#66737b", lineHeight: 1.8 }}>
-                {item.answer}
+                <SiteText id={item.answer} />
               </p>
             </details>
           ))}
