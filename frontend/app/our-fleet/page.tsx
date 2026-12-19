@@ -101,10 +101,6 @@ async function FleetVehicles() {
               </h3>
             </div>
 
-            <p style={{ padding: "0 8px 12px", margin: 0, color: "#66737b", fontSize: "11px", lineHeight: 1.7 }}>
-              {vehicle.description || `${vehicle.brand} ${vehicle.model}`}
-            </p>
-
             <div className="car-book">
               <span>{vehicle.daily_rate} MAD / day</span>
               <a href={`/vehicle/${vehicle.id}`}>View Details →</a>
