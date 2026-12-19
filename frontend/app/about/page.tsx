@@ -13,17 +13,8 @@ export default function AboutPage() {
           <div>
             <span className="kicker"><SiteText id="about.journey" /></span>
             <h2><SiteText id="about.heading" /></h2>
-            <p>
-              JRIFGH Car Rental helps visitors and local customers arrange
-              transportation for their journeys in Morocco. Whether you are
-              planning a city visit, a family trip, or a longer road journey,
-              we want to help you find a vehicle that fits your plans.
-            </p>
-            <p>
-              Our service is based around Rabat and Temara, with the option to
-              arrange airport delivery or collect your vehicle from our office.
-              You can explore our fleet and send us your rental request online.
-            </p>
+            <p><SiteText id="about.body1" /></p>
+            <p><SiteText id="about.body2" /></p>
           </div>
 
           <div className="benefit-list">
