@@ -231,7 +231,7 @@ export default function GuestReservationPage() {
 
               <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "18px", marginTop: "22px", color: "#526970", fontSize: "13px", lineHeight: 1.7 }}>
                 {reservation.reservation_status === "Confirmed" ? (
-                  <strong style={{ color: "#17633b" }}>{t("guest.paymentSuccess")}</strong>
+                  <strong style={{ color: "#17633b" }}>{t("guest.paymentSuccessMsg")}</strong>
                 ) : (
                   <>
                     <strong style={{ display: "block", color: "#174c58", marginBottom: "6px" }}>{t("guest.completePayment")}</strong>
@@ -243,7 +243,7 @@ export default function GuestReservationPage() {
                         disabled={paymentLoading}
                         style={{ width: "100%", marginTop: "14px", padding: "13px", border: 0, borderRadius: "8px", background: paymentLoading ? "#a9c2c7" : "#08717d", color: "#fff", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
                       >
-                        {paymentLoading ? "{t("guest.preparing")}" : "{t("guest.pay")}"}
+                        {paymentLoading ? t("guest.preparing") : t("guest.pay")}
                       </button>
                     ) : (
                       <>
