@@ -1,13 +1,13 @@
 """Add editable homepage hero text.
 
 Revision ID: c2f8a1d6b930
-Revises: e8f2a6c91d30
+Revises: b7e2c91a4d60
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c2f8a1d6b930"
-down_revision = "e8f2a6c91d30"
+down_revision = "b7e2c91a4d60"
 branch_labels = None
 depends_on = None
 
