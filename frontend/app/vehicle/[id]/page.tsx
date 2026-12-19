@@ -44,11 +44,7 @@ async function VehicleDetailsPageContent({
     );
   }
 
-  const primaryPhoto =
-    vehicle.photos?.find((photo) => photo.is_primary) ?? vehicle.photos?.[0];
   const fallbackImages = getVehicleFallbackImages(vehicle);
-  const fallbackImage = fallbackImages[0];
-  const mainImageUrl = primaryPhoto?.image_url ?? fallbackImage;
 
   return (
     <main>
