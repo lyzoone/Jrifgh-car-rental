@@ -1,4 +1,10 @@
+"use client";
+
+import { useLanguage } from "./LanguageProvider";
+
 export default function Footer() {
+  const { t } = useLanguage();
+
   return (
     <footer className="footer" id="contact">
       <div className="footer-main">
@@ -10,25 +16,25 @@ export default function Footer() {
           </span>
         </a>
 
-        <p>Reliable car rental for discovering Morocco at your own pace.</p>
+        <p>{t("footer.tagline")}</p>
 
         <div className="footer-nav">
-          <a href="/about">About Us</a>
-          <a href="/faq">FAQ</a>
-          <a href="/terms-and-conditions">Terms and Conditions</a>
-          <a href="/privacy-policy">Privacy Policy</a>
-          <a href="/cancellation-and-refund-policy">Cancellation and Refund Policy</a>
-          <a href="/cookie-policy">Cookie Policy</a>
-          <a href="/rental-requirements-and-policies">Rental Requirements and Policies</a>
-          <a href="/how-it-works">How It Works</a>
-          <a href="/our-fleet">Our Fleet</a>
-          <a href="/#why">Why Choose Us</a>
-          <a href="/contact">Contact Us</a>
+          <a href="/about">{t("footer.about")}</a>
+          <a href="/faq">{t("footer.faq")}</a>
+          <a href="/terms-and-conditions">{t("footer.terms")}</a>
+          <a href="/privacy-policy">{t("footer.privacy")}</a>
+          <a href="/cancellation-and-refund-policy">{t("footer.cancellation")}</a>
+          <a href="/cookie-policy">{t("footer.cookies")}</a>
+          <a href="/rental-requirements-and-policies">{t("footer.rentalPolicies")}</a>
+          <a href="/how-it-works">{t("nav.howItWorks")}</a>
+          <a href="/our-fleet">{t("nav.fleet")}</a>
+          <a href="/#why">{t("nav.whyUs")}</a>
+          <a href="/contact">{t("footer.contact")}</a>
         </div>
       </div>
 
       <div className="footer-bottom">
-        <span>© 2026 JRIFGH Car Rental. All rights reserved.</span>
+        <span>{t("footer.copyright")}</span>
         <span>Rabat · Temara · Morocco</span>
       </div>
     </footer>
