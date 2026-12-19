@@ -255,7 +255,7 @@ export default function CheckoutPage() {
                   <DetailRow label={t("checkout.daily")} value={quote ? formatMad(Number(quote.daily_rate)) : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.duration")} value={quote ? `${quote.rental_days} ${quote.rental_days === 1 ? "day" : "days"}` : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.base")} value={quote ? formatMad(Number(quote.base_amount)) : t("checkout.notAvailable")} />
-                  <DetailRow label={t("checkout.discounts")} value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
+                  <DetailRow label={t("checkout.discounts")} value={quote ? `−${formatMad(Number(quote.discount_amount))}` : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.charges")} value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
                   <DetailRow label={t("checkout.taxes")} value={quote ? formatMad(Number(quote.tax_amount)) : "Unavailable"} />
                 </>
