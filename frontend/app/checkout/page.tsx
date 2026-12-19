@@ -253,7 +253,7 @@ export default function CheckoutPage() {
               ) : (
                 <>
                   <DetailRow label={t("checkout.daily")} value={quote ? formatMad(Number(quote.daily_rate)) : t("checkout.notAvailable")} />
-                  <DetailRow label={t("checkout.duration")} value={quote ? `${quote.rental_days} day${quote.rental_days === 1 ? "" : "s"}` : "Unavailable"} />
+                  <DetailRow label={t("checkout.duration")} value={quote ? `${quote.rental_days} ${quote.rental_days === 1 ? "day" : "days"}` : t("checkout.notAvailable")} />
                   <DetailRow label={t("checkout.base")} value={quote ? formatMad(Number(quote.base_amount)) : "Unavailable"} />
                   <DetailRow label={t("checkout.discounts")} value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
                   <DetailRow label={t("checkout.charges")} value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
@@ -265,20 +265,20 @@ export default function CheckoutPage() {
                 <strong style={{ fontSize: "20px" }}>{quote ? formatMad(Number(quote.total_price)) : t("checkout.notAvailable")}</strong>
               </div>
               <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>
-                This quote is calculated by the JRIFGH server using the current vehicle rate and active pricing rules. Any separately agreed pickup or delivery fee is not included unless configured as a pricing rule.
+                {t("checkout.quoteDetails")}
               </p>
               {reservationResult ? (
                 <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "9px", padding: "16px", marginTop: "14px" }}>
                   <strong style={{ display: "block", color: "#17633b", marginBottom: "7px" }}>{t("checkout.received")}</strong>
-                  <span style={{ display: "block", color: "#315b43", fontSize: "13px" }}>Reference: <strong>{reservationResult.reservation_number}</strong></span>
-                  <span style={{ display: "block", color: "#315b43", fontSize: "13px", marginTop: "5px" }}>Recorded total: <strong>{formatMad(Number(reservationResult.total_price))}</strong></span>
-                  <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>Status: Pending — payment and final confirmation are not complete.</span>
+                  <span style={{ display: "block", color: "#315b43", fontSize: "13px" }}>{t("checkout.reference")}: <strong>{reservationResult.reservation_number}</strong></span>
+                  <span style={{ display: "block", color: "#315b43", fontSize: "13px", marginTop: "5px" }}>{t("checkout.recordedTotal")}: <strong>{formatMad(Number(reservationResult.total_price))}</strong></span>
+                  <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>{t("checkout.statusPending")}</span>
                   {reservationResult.email_sent === true ? (
-                    <span style={{ display: "block", color: "#315b43", fontSize: "12px", marginTop: "8px" }}>We sent a private View My Reservation link to your email. It remains valid through your rental period. Please check your inbox.</span>
+                    <span style={{ display: "block", color: "#315b43", fontSize: "12px", marginTop: "8px" }}>{t("checkout.emailSent")}</span>
                   ) : reservationResult.email_sent === false ? (
-                    <span style={{ display: "block", color: "#8a4b20", fontSize: "12px", marginTop: "8px" }}>Your reservation is saved, but the email could not be sent. Please contact JRIFGH and provide your reference.</span>
+                    <span style={{ display: "block", color: "#8a4b20", fontSize: "12px", marginTop: "8px" }}>{t("checkout.emailFailed")}</span>
                   ) : (
-                    <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "8px" }}>You can view this reservation from My Reservations after signing in.</span>
+                    <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "8px" }}>{t("checkout.myReservations")}</span>
                   )}
                 </div>
               ) : (
@@ -290,7 +290,7 @@ export default function CheckoutPage() {
                     disabled={!quote || loadingPrice || !!priceError || submitting}
                     style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: !quote || loadingPrice || !!priceError || submitting ? "#a9c2c7" : "#08717d", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: !quote || loadingPrice || !!priceError || submitting ? "not-allowed" : "pointer" }}
                   >
-                    {submitting ? "{t("checkout.submitting")}" : "{t("checkout.submit")}"}
+                    {submitting ? t("checkout.submitting") : t("checkout.submit")}
                   </button>
                 </>
               )}
