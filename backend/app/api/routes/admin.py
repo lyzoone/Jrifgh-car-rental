@@ -13,7 +13,7 @@ from app.api.deps import require_role
 from app.db.session import get_db
 from app.core.config import get_settings
 from app.services.email import send_guest_review_invitation_email
-from app.models import Customer, GuestReviewAccess, HeroImage, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
+from app.models import Customer, GuestReviewAccess, HeroImage, HomepageContent, Location, Payment, PricingRule, Refund, Reservation, ReservationStatusHistory, User, Vehicle, VehiclePhoto
 from app.schemas.customer import CustomerRead, CustomerUpdate
 from app.schemas.admin import AdminCustomerRead
 from app.schemas.location import LocationCreate, LocationRead, LocationUpdate
@@ -1726,3 +1726,34 @@ def get_refund_by_id(
             detail="Refund not found.",
         )
     return refund
+
+
+@router.get("/homepage-content")
+def get_homepage_content(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Return the editable homepage hero text to administrators."""
+    item = db.get(HomepageContent, 1)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Homepage content is not configured.")
+    return item
+
+
+@router.put("/homepage-content")
+def update_homepage_content(
+    data: HomepageContentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("Admin")),
+):
+    """Update only the three editable homepage hero text fields."""
+    item = db.get(HomepageContent, 1)
+    if item is None:
+        item = HomepageContent(id=1, **data.model_dump())
+        db.add(item)
+    else:
+        for field, value in data.model_dump().items():
+            setattr(item, field, value)
+    db.commit()
+    db.refresh(item)
+    return item
