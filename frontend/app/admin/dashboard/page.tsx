@@ -34,7 +34,8 @@ const sections = [
   { number: "04", title: "Payments", description: "Track payment records, pending amounts, and refunds.", href: "/admin/payments" },
   { number: "05", title: "Pricing", description: "Manage daily rates and rental pricing rules.", href: "/admin/pricing" },
   { number: "06", title: "Locations", description: "Manage office, airport, and vehicle handover locations.", href: "/admin/locations" },
-  { number: "07", title: "Homepage Hero", description: "Upload and change the main homepage hero image.", href: "/admin/hero-images" },
+  { number: "07", title: "Homepage Hero Image", description: "Upload and change the main homepage hero image.", href: "/admin/hero-images" },
+  { number: "08", title: "Homepage Hero Text", description: "Edit the homepage tagline, headline, and description.", href: "/admin/homepage-hero-text" },
 ];
 
 const numberLabel = (value: number) => new Intl.NumberFormat().format(value);
