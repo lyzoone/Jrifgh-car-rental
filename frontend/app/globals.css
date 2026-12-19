@@ -34,3 +34,26 @@ html[dir="rtl"] .language-picker select{padding:9px 10px 9px 25px}
 html[dir="rtl"] .footer-nav{justify-content:flex-start}
 html[dir="rtl"] .footer-bottom{direction:rtl}
 @media(max-width:680px){.language-picker select{max-width:96px;padding:9px 7px;font-size:9px}.nav-button{white-space:nowrap}}
+
+/* Better alignment for right-to-left Arabic layouts */
+html[dir="rtl"] .booking-field,
+html[dir="rtl"] .contact-form-grid label,
+html[dir="rtl"] .contact-info,
+html[dir="rtl"] .benefit-list,
+html[dir="rtl"] .car-meta,
+html[dir="rtl"] .car-title-row,
+html[dir="rtl"] .car-book { text-align:right; }
+html[dir="rtl"] .booking-field { border-right:0; border-left:1px solid var(--line); }
+html[dir="rtl"] .booking-field:first-child { padding-left:13px; padding-right:0; }
+html[dir="rtl"] .booking-bar button { margin-left:0; margin-right:12px; }
+html[dir="rtl"] .booking-bar button span { margin-left:0; margin-right:8px; }
+html[dir="rtl"] .hero-actions,
+html[dir="rtl"] .footer-main,
+html[dir="rtl"] .footer-bottom { direction:rtl; }
+html[dir="rtl"] .benefit { text-align:right; }
+html[dir="rtl"] .contact-help { border-left:0; border-right:3px solid var(--teal); }
+html[dir="rtl"] .contact-help a span { margin-left:0; margin-right:8px; }
+html[dir="rtl"] .contact-message-field { text-align:right; }
+html[dir="rtl"] input,
+html[dir="rtl"] select,
+html[dir="rtl"] textarea { text-align:right; }
