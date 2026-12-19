@@ -28,6 +28,7 @@ from app.schemas.reservation import ReservationRead, ReservationStatusHistoryRea
 from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
 from app.schemas.vehicle_photo import VehiclePhotoCreate, VehiclePhotoRead, VehiclePhotoUpdate
 from app.schemas.hero_image import HeroImageRead, HeroImageUpdate
+from app.schemas.homepage_content import HomepageContentUpdate
 from app.services.image_storage import (
     ALLOWED_IMAGE_TYPES,
     MAX_IMAGE_BYTES,
