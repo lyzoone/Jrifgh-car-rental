@@ -1,29 +1,21 @@
 import { Suspense } from "react";
 import VehicleImage from "../components/VehicleImage";
+import FleetPageCopy from "../components/FleetPageCopy";
 import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../../lib/vehicles";
 
 export default function OurFleetPage() {
   return (
     <main>
       <section className="section fleet">
-        <div className="section-heading">
-          <span className="kicker">FIND THE RIGHT CAR FOR YOUR JOURNEY</span>
-          <h2>Our Fleet</h2>
-          <p>Explore the vehicles in the JRIFGH fleet and choose the one that suits your trip.</p>
-        </div>
+        <FleetPageCopy variant="intro" />
 
-        <Suspense fallback={<p>Loading our fleet...</p>}>
+        <Suspense fallback={<p><FleetPageCopy variant="loading" /></p>}>
           <FleetVehicles />
         </Suspense>
       </section>
 
       <section className="discover">
-        <div>
-          <span className="kicker light">READY TO HIT THE ROAD?</span>
-          <h2>Your Morocco journey<br /><em>starts with the right car.</em></h2>
-          <p>Tell us your travel dates and preferred pick-up location. Our team can help you choose a vehicle.</p>
-          <a className="white-btn" href="/booking">Plan Your Rental <span>→</span></a>
-        </div>
+        <div><FleetPageCopy variant="discover" /></div>
       </section>
     </main>
   );
@@ -37,7 +29,7 @@ async function FleetVehicles() {
   } catch {
     return (
       <p role="alert">
-        We couldn’t load the fleet right now. Please try again shortly.
+        <FleetPageCopy variant="error" />
       </p>
     );
   }
@@ -45,7 +37,7 @@ async function FleetVehicles() {
   if (vehicles.length === 0) {
     return (
       <p>
-        Our vehicles are being added to the fleet. Please check back soon or contact us for assistance.
+        <FleetPageCopy variant="empty" />
       </p>
     );
   }
@@ -81,7 +73,7 @@ async function FleetVehicles() {
                   letterSpacing: "1px",
                 }}
               >
-                PHOTO COMING SOON
+                <FleetPageCopy variant="photo" />
               </div>
             )}
 
@@ -102,8 +94,8 @@ async function FleetVehicles() {
             </div>
 
             <div className="car-book">
-              <span>{vehicle.daily_rate} MAD / day</span>
-              <a href={`/vehicle/${vehicle.id}`}>View Details →</a>
+              <span>{vehicle.daily_rate} MAD<FleetPageCopy variant="perDay" /></span>
+              <a href={`/vehicle/${vehicle.id}`}><><FleetPageCopy variant="details" /> →</></a>
             </div>
           </article>
         );
