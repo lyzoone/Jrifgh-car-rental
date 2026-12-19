@@ -193,7 +193,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       setUploadAltText("");
       setUploadDisplayOrder("0");
       setUploadPrimary(false);
-      setNotice("Image uploaded to private storage.");
+      setNotice("Image saved successfully.");
       await loadPhotos();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload photo.");
@@ -345,7 +345,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
       )}
 
       <form onSubmit={uploadPhoto} style={{ display: "grid", gap: "10px", borderTop: "1px solid #e8edef", paddingTop: "17px", marginBottom: "18px" }}>
-        <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Upload image to private S3</h3>
+        <h3 style={{ margin: 0, color: "#23323a", fontSize: "13px" }}>Upload another vehicle image</h3>
         <label style={{ display: "grid", gap: "5px", color: "#66737b", fontSize: "10px", fontWeight: 700 }}>
           IMAGE FILE (JPEG, PNG, WEBP — MAX 8 MB)
           <input name="upload-file" required type="file" accept="image/jpeg,image/png,image/webp" style={fieldStyle} />
@@ -363,7 +363,7 @@ export default function VehiclePhotoManager({ vehicleId }: Props) {
           Set uploaded image as primary
         </label>
         <button type="submit" disabled={saving} style={{ ...actionStyle, border: 0, background: "#087c8b", color: "#fff", padding: "12px", opacity: saving ? 0.65 : 1 }}>
-          {saving ? "UPLOADING…" : "UPLOAD PHOTO"}
+          {saving ? "UPLOADING…" : "UPLOAD IMAGE"}
         </button>
       </form>
 

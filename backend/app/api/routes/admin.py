@@ -1351,18 +1351,12 @@ async def upload_vehicle_photo(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("Admin")),
 ):
-    """Upload a vehicle photo to private S3 storage."""
+    """Save an additional vehicle photo directly in PostgreSQL (no S3)."""
     if db.get(Vehicle, vehicle_id) is None:
         raise HTTPException(status_code=404, detail="Vehicle not found.")
     content = await file.read(MAX_IMAGE_BYTES + 1)
-    extension = _validate_image_upload(file.content_type, content)
-    key = f"vehicles/{vehicle_id}/{uuid.uuid4().hex}{extension}"
-    reference = make_s3_reference(key)
-    try:
-        upload_image(key, content, file.content_type)
-    except ImageStorageError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
+    _validate_image_upload(file.content_type, content)
+    photo_id = uuid.uuid4()
     if is_primary:
         for existing in db.scalars(
             select(VehiclePhoto).where(
@@ -1371,24 +1365,22 @@ async def upload_vehicle_photo(
             )
         ).all():
             existing.is_primary = False
-
     photo = VehiclePhoto(
+        id=photo_id,
         vehicle_id=vehicle_id,
-        image_url=reference,
-        alt_text=alt_text,
+        image_url=f"/api/v1/vehicles/photos/{photo_id}/image",
+        image_data=content,
+        content_type=file.content_type,
+        alt_text=alt_text or f"Vehicle photo",
         display_order=display_order,
         is_primary=is_primary,
     )
     db.add(photo)
     try:
         db.commit()
-    except Exception:
+    except IntegrityError as exc:
         db.rollback()
-        try:
-            delete_image(reference)
-        except ImageStorageError:
-            pass
-        raise
+        raise HTTPException(status_code=409, detail="Vehicle photo could not be saved.") from exc
     db.refresh(photo)
     return _photo_read(photo)
 
