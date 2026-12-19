@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 type BookingDetails = {
   pickupLocationId: string;
@@ -48,7 +49,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: "16px", padding: "13px 0", borderBottom: "1px solid #edf1f2", fontSize: "14px" }}>
       <span style={{ color: "#718087" }}>{label}</span>
-      <strong style={{ color: "#263b43", textAlign: "right" }}>{value || "Not provided"}</strong>
+      <strong style={{ color: "#263b43", textAlign: "right" }}>{value || t("checkout.notProvided")}</strong>
     </div>
   );
 }
@@ -58,6 +59,7 @@ function formatMad(amount: number): string {
 }
 
 export default function CheckoutPage() {
+  const { t } = useLanguage();
   const [booking, setBooking] = useState<BookingDetails | null>(null);
   const [quote, setQuote] = useState<ReservationQuote | null>(null);
   const [priceError, setPriceError] = useState("");
@@ -82,7 +84,7 @@ export default function CheckoutPage() {
 
     if (!parsed.vehicleId || !parsed.pickupLocationId || !parsed.returnLocationId ||
         !parsed.pickupDate || !parsed.pickupTime || !parsed.returnDate || !parsed.returnTime) {
-      setPriceError("Some booking details are missing. Please return to the booking page and check your selections.");
+      setPriceError(t("checkout.noBookingText"));
       return;
     }
 
@@ -108,12 +110,12 @@ export default function CheckoutPage() {
         if (!response.ok) {
           const detail = typeof result.detail === "string"
             ? result.detail
-            : "The booking could not be priced. Please review your dates and selections.";
+            : t("checkout.quoteError");
           throw new Error(detail);
         }
         if (!cancelled) setQuote(result as ReservationQuote);
       } catch (error) {
-        if (!cancelled) setPriceError(error instanceof Error ? error.message : "The rental estimate could not be calculated.");
+        if (!cancelled) setPriceError(error instanceof Error ? error.message : t("checkout.quoteError"));
       } finally {
         if (!cancelled) setLoadingPrice(false);
       }
@@ -136,7 +138,7 @@ export default function CheckoutPage() {
 
       const isSignedIn = customerResponse.ok;
       if (!isSignedIn && customerResponse.status !== 401) {
-        throw new Error("We could not verify your account. Please refresh the page and try again.");
+        throw new Error(t("checkout.accountError"));
       }
 
       const reservationResponse = await fetch(
@@ -163,7 +165,7 @@ export default function CheckoutPage() {
       );
       const result = await reservationResponse.json();
       if (!reservationResponse.ok) {
-        const detail = typeof result.detail === "string" ? result.detail : "Your reservation could not be submitted. Please review your details and try again.";
+        const detail = typeof result.detail === "string" ? result.detail : t("checkout.submitError");
         throw new Error(detail);
       }
       setReservationResult(result as GuestReservationResult);
@@ -181,93 +183,93 @@ export default function CheckoutPage() {
       window.location.assign(`/guest-reservation#token=${encodeURIComponent(result.access_token)}`);
       return;
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Your reservation could not be submitted.");
+      setSubmitError(error instanceof Error ? error.message : t("checkout.submitError"));
     } finally {
       setSubmitting(false);
     }
   }
 
-  const dateTime = (date: string, time: string) => date ? `${date} · ${time || "Time not selected"}` : "Not provided";
+  const dateTime = (date: string, time: string) => date ? `${date} · ${time || "Time not selected"}` : t("checkout.notProvided");
 
   return (
     <main>
       <section style={{ background: "#edf6f7", padding: "58px 20px 48px", textAlign: "center" }}>
-        <span className="kicker">ONE STEP CLOSER TO YOUR JOURNEY</span>
-        <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>Review Your Reservation</h1>
+        <span className="kicker">{t("checkout.kicker")}</span>
+        <h1 style={{ color: "#123c49", fontSize: "clamp(34px, 5vw, 48px)", margin: "12px 0" }}>{t("checkout.title")}</h1>
         <p style={{ maxWidth: "650px", margin: "0 auto", color: "#61747b", lineHeight: 1.7 }}>
-          Check your details and the price calculated by JRIFGH before continuing. Requesting a quote does not create a reservation or take payment.
+          {t("checkout.intro")}
         </p>
       </section>
 
       <section style={{ maxWidth: "1080px", margin: "0 auto", padding: "42px 20px 72px" }}>
         {!booking ? (
           <div style={{ ...panelStyle, textAlign: "center" }}>
-            <h2 style={{ color: "#123c49", marginTop: 0 }}>No booking details found</h2>
-            <p style={{ color: "#718087", lineHeight: 1.7 }}>Please complete the Booking page first. Your booking details will appear here after you continue to checkout.</p>
-            <a href="/booking" style={{ display: "inline-block", background: "#08717d", color: "#fff", padding: "13px 22px", borderRadius: "8px", textDecoration: "none", fontWeight: 700 }}>Go to Booking</a>
+            <h2 style={{ color: "#123c49", marginTop: 0 }}>{t("checkout.noBooking")}</h2>
+            <p style={{ color: "#718087", lineHeight: 1.7 }}>{t("checkout.noBookingText")}</p>
+            <a href="/booking" style={{ display: "inline-block", background: "#08717d", color: "#fff", padding: "13px 22px", borderRadius: "8px", textDecoration: "none", fontWeight: 700 }}>{t("checkout.goBooking")}</a>
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))", gap: "24px", alignItems: "start" }}>
             <div style={{ display: "grid", gap: "22px" }}>
               <div style={panelStyle}>
-                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>1. Reservation details</h2>
+                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>{t("checkout.resDetails")}</h2>
                 <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "17px", marginBottom: "16px" }}>
-                  <span className="kicker" style={{ marginBottom: "8px" }}>SELECTED VEHICLE</span>
+                  <span className="kicker" style={{ marginBottom: "8px" }}>{t("checkout.vehicle")}</span>
                   <strong style={{ color: "#174c58", fontSize: "18px" }}>{booking.vehicle}</strong>
                 </div>
-                <DetailRow label="Pick-up location" value={booking.pickupLocation} />
-                <DetailRow label="Return location" value={booking.returnLocation} />
-                <DetailRow label="Pick-up date & time" value={dateTime(booking.pickupDate, booking.pickupTime)} />
-                <DetailRow label="Return date & time" value={dateTime(booking.returnDate, booking.returnTime)} />
-                {booking.notes && <DetailRow label="Additional information" value={booking.notes} />}
-                <a href="/booking" style={{ display: "inline-block", marginTop: "18px", color: "#08717d", fontSize: "13px", fontWeight: 700 }}>← Edit booking details</a>
+                <DetailRow label={t("checkout.pickup")} value={booking.pickupLocation} />
+                <DetailRow label={t("checkout.return")} value={booking.returnLocation} />
+                <DetailRow label={t("checkout.pickupDate")} value={dateTime(booking.pickupDate, booking.pickupTime)} />
+                <DetailRow label={t("checkout.returnDate")} value={dateTime(booking.returnDate, booking.returnTime)} />
+                {booking.notes && <DetailRow label={t("checkout.additional")} value={booking.notes} />}
+                <a href="/booking" style={{ display: "inline-block", marginTop: "18px", color: "#08717d", fontSize: "13px", fontWeight: 700 }}>{t("checkout.edit")}</a>
               </div>
 
               <div style={panelStyle}>
-                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>2. Customer information</h2>
-                <DetailRow label="Full name" value={booking.fullName} />
-                <DetailRow label="Email address" value={booking.email} />
-                <DetailRow label="Phone number" value={booking.phone} />
+                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>{t("checkout.customer")}</h2>
+                <DetailRow label={t("checkout.fullName")} value={booking.fullName} />
+                <DetailRow label={t("checkout.email")} value={booking.email} />
+                <DetailRow label={t("checkout.phone")} value={booking.phone} />
               </div>
 
               <div style={panelStyle}>
-                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 8px" }}>3. Payment</h2>
+                <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 8px" }}>{t("checkout.payment")}</h2>
                 <p style={{ color: "#718087", fontSize: "13px", lineHeight: 1.7, margin: "0 0 16px" }}>
-                  Submit your reservation and continue directly to its secure payment page. You can book as a guest or while signed in.
+                  {t("checkout.paymentIntro")}
                 </p>
                 <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "15px" }}>
-                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>Secure payment step follows reservation</strong>
-                  <span style={{ color: "#718087", fontSize: "12px" }}>Your reservation is saved as Pending. You will be taken straight to the payment page to complete checkout.</span>
+                  <strong style={{ display: "block", color: "#174c58", fontSize: "14px" }}>{t("checkout.secure")}</strong>
+                  <span style={{ color: "#718087", fontSize: "12px" }}>{t("checkout.pending")}</span>
                 </div>
               </div>
             </div>
 
             <aside style={panelStyle}>
-              <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>Price summary</h2>
+              <h2 style={{ color: "#123c49", fontSize: "21px", margin: "0 0 18px" }}>{t("checkout.summary")}</h2>
               {loadingPrice ? (
-                <p style={{ color: "#718087", fontSize: "13px" }}>Calculating your quote using JRIFGH pricing...</p>
+                <p style={{ color: "#718087", fontSize: "13px" }}>{t("checkout.calculating")}</p>
               ) : priceError ? (
                 <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{priceError}</p>
               ) : (
                 <>
-                  <DetailRow label="Daily vehicle rate" value={quote ? formatMad(Number(quote.daily_rate)) : "Unavailable"} />
-                  <DetailRow label="Rental duration" value={quote ? `${quote.rental_days} day${quote.rental_days === 1 ? "" : "s"}` : "Unavailable"} />
-                  <DetailRow label="Base rental" value={quote ? formatMad(Number(quote.base_amount)) : "Unavailable"} />
-                  <DetailRow label="Discounts" value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
-                  <DetailRow label="Additional charges" value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
-                  <DetailRow label="Taxes" value={quote ? formatMad(Number(quote.tax_amount)) : "Unavailable"} />
+                  <DetailRow label={t("checkout.daily")} value={quote ? formatMad(Number(quote.daily_rate)) : t("checkout.notAvailable")} />
+                  <DetailRow label={t("checkout.duration")} value={quote ? `${quote.rental_days} day${quote.rental_days === 1 ? "" : "s"}` : "Unavailable"} />
+                  <DetailRow label={t("checkout.base")} value={quote ? formatMad(Number(quote.base_amount)) : "Unavailable"} />
+                  <DetailRow label={t("checkout.discounts")} value={quote ? `−${formatMad(Number(quote.discount_amount))}` : "Unavailable"} />
+                  <DetailRow label={t("checkout.charges")} value={quote ? formatMad(Number(quote.additional_charges)) : "Unavailable"} />
+                  <DetailRow label={t("checkout.taxes")} value={quote ? formatMad(Number(quote.tax_amount)) : "Unavailable"} />
                 </>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "20px 0 8px", color: "#123c49" }}>
-                <strong>Estimated total</strong>
-                <strong style={{ fontSize: "20px" }}>{quote ? formatMad(Number(quote.total_price)) : "Not available"}</strong>
+                <strong>{t("checkout.total")}</strong>
+                <strong style={{ fontSize: "20px" }}>{quote ? formatMad(Number(quote.total_price)) : t("checkout.notAvailable")}</strong>
               </div>
               <p style={{ color: "#718087", fontSize: "12px", lineHeight: 1.7, margin: "8px 0 18px" }}>
                 This quote is calculated by the JRIFGH server using the current vehicle rate and active pricing rules. Any separately agreed pickup or delivery fee is not included unless configured as a pricing rule.
               </p>
               {reservationResult ? (
                 <div role="status" style={{ background: "#edf7f1", border: "1px solid #b9ddc6", borderRadius: "9px", padding: "16px", marginTop: "14px" }}>
-                  <strong style={{ display: "block", color: "#17633b", marginBottom: "7px" }}>Reservation request received</strong>
+                  <strong style={{ display: "block", color: "#17633b", marginBottom: "7px" }}>{t("checkout.received")}</strong>
                   <span style={{ display: "block", color: "#315b43", fontSize: "13px" }}>Reference: <strong>{reservationResult.reservation_number}</strong></span>
                   <span style={{ display: "block", color: "#315b43", fontSize: "13px", marginTop: "5px" }}>Recorded total: <strong>{formatMad(Number(reservationResult.total_price))}</strong></span>
                   <span style={{ display: "block", color: "#526970", fontSize: "12px", marginTop: "7px" }}>Status: Pending — payment and final confirmation are not complete.</span>
@@ -288,11 +290,11 @@ export default function CheckoutPage() {
                     disabled={!quote || loadingPrice || !!priceError || submitting}
                     style={{ width: "100%", padding: "15px", border: 0, borderRadius: "8px", background: !quote || loadingPrice || !!priceError || submitting ? "#a9c2c7" : "#08717d", color: "#fff", fontSize: "14px", fontWeight: 700, cursor: !quote || loadingPrice || !!priceError || submitting ? "not-allowed" : "pointer" }}
                   >
-                    {submitting ? "Submitting reservation..." : "Submit Reservation"}
+                    {submitting ? "{t("checkout.submitting")}" : "{t("checkout.submit")}"}
                   </button>
                 </>
               )}
-              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>Your reservation is saved first, then you continue directly to its secure payment page.</p>
+              <p style={{ color: "#829096", fontSize: "11px", lineHeight: 1.6, textAlign: "center", margin: "13px 0 0" }}>{t("checkout.secureFooter")}</p>
             </aside>
           </div>
         )}
