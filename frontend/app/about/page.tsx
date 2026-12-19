@@ -1,17 +1,18 @@
+import SiteText from "../components/SiteText";
 export default function AboutPage() {
   return (
     <main>
       <section className="section">
         <div className="section-heading">
-          <span className="kicker">GET TO KNOW JRIFGH</span>
-          <h2>About Us</h2>
-          <p>Local car rental to help you discover Morocco with confidence and flexibility.</p>
+          <span className="kicker"><SiteText id="about.kicker" /></span>
+          <h2><SiteText id="about.title" /></h2>
+          <p><SiteText id="about.intro" /></p>
         </div>
 
         <div className="why-layout">
           <div>
-            <span className="kicker">YOUR JOURNEY, YOUR WAY</span>
-            <h2>Making it easier to explore Morocco.</h2>
+            <span className="kicker"><SiteText id="about.journey" /></span>
+            <h2><SiteText id="about.heading" /></h2>
             <p>
               JRIFGH Car Rental helps visitors and local customers arrange
               transportation for their journeys in Morocco. Whether you are
@@ -29,22 +30,22 @@ export default function AboutPage() {
             <article className="benefit">
               <span>01</span>
               <div>
-                <h3>Convenient locations</h3>
-                <p>Choose office collection or ask about vehicle delivery at the airport.</p>
+                <h3><SiteText id="about.benefit1" /></h3>
+                <p><SiteText id="about.benefit1d" /></p>
               </div>
             </article>
             <article className="benefit">
               <span>02</span>
               <div>
-                <h3>Vehicle choices</h3>
-                <p>Explore our range of vehicles and choose an option for your trip.</p>
+                <h3><SiteText id="about.benefit2" /></h3>
+                <p><SiteText id="about.benefit2d" /></p>
               </div>
             </article>
             <article className="benefit">
               <span>03</span>
               <div>
-                <h3>Personal assistance</h3>
-                <p>Send us your rental details and our team can follow up about your request.</p>
+                <h3><SiteText id="about.benefit3" /></h3>
+                <p><SiteText id="about.benefit3d" /></p>
               </div>
             </article>
           </div>
@@ -53,12 +54,12 @@ export default function AboutPage() {
 
       <section className="discover">
         <div>
-          <span className="kicker light">READY TO EXPLORE MOROCCO?</span>
-          <h2>Start planning<br /><em>your next journey.</em></h2>
-          <p>Browse our vehicles or send a rental request to get started.</p>
+          <span className="kicker light"><SiteText id="about.ready" /></span>
+          <h2><SiteText id="about.start" /></h2>
+          <p><SiteText id="about.cta" /></p>
           <div className="hero-actions">
-            <a className="white-btn" href="/our-fleet">Explore Our Fleet <span>→</span></a>
-            <a className="outline-btn" href="/booking">Book Now</a>
+            <a className="white-btn" href="/our-fleet"><SiteText id="about.explore" /> <span>→</span></a>
+            <a className="outline-btn" href="/booking"><SiteText id="about.book" /></a>
           </div>
         </div>
       </section>
