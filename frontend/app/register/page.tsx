@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "../components/LanguageProvider";
 
 type RegisterResult = { message: string };
 type LoginResult = { role: "Customer" | "Admin" };
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -98,47 +100,47 @@ export default function RegisterPage() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">JOIN JRIFGH</span>
-          <h2>Create Your Account</h2>
-          <p>Create an account to manage your car rental reservations in one place.</p>
+          <span className="kicker">{t("auth.join")}</span>
+          <h2>{t("auth.createTitle")}</h2>
+          <p>{t("auth.createIntro")}</p>
         </div>
 
         <div style={{ maxWidth: "520px", margin: "0 auto", background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "30px" }}>
           <form onSubmit={handleSubmit}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }}>
               <label style={{ display: "grid", gap: "7px", fontSize: "11px", fontWeight: 700 }}>
-                First name
-                <input required name="firstName" autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="First name" style={fieldStyle} />
+                {t("auth.firstName")}
+                <input required name="firstName" autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder={t("auth.firstName")} style={fieldStyle} />
               </label>
               <label style={{ display: "grid", gap: "7px", fontSize: "11px", fontWeight: 700 }}>
-                Last name
-                <input required name="lastName" autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="Last name" style={fieldStyle} />
+                {t("auth.lastName")}
+                <input required name="lastName" autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder={t("auth.lastName")} style={fieldStyle} />
               </label>
             </div>
 
             <label style={labelStyle}>
-              Email address
+              {t("auth.email")}
               <input required type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" style={fieldStyle} />
             </label>
 
             <label style={labelStyle}>
-              Phone number
+              {t("auth.phone")}
               <input required type="tel" name="phone" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+212 ..." style={fieldStyle} />
             </label>
 
             <label style={labelStyle}>
-              Password
-              <input required type="password" name="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" style={fieldStyle} />
+              {t("auth.password")}
+              <input required type="password" name="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("auth.passwordHint")} style={fieldStyle} />
             </label>
 
             <label style={labelStyle}>
-              Confirm password
-              <input required type="password" name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter your password again" style={fieldStyle} />
+              {t("auth.confirmPassword")}
+              <input required type="password" name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder={t("auth.passwordAgain")} style={fieldStyle} />
             </label>
 
             {notice && (
               <p role="status" style={{ marginTop: "16px", padding: "12px", background: "#edf8f5", border: "1px solid #b9ded2", color: "#245c4b", borderRadius: "4px", fontSize: "12px" }}>
-                {notice} <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800 }}>Go to sign in</a>
+                {notice} <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800 }}>{t("auth.goSignIn")}</a>
               </p>
             )}
 
@@ -149,12 +151,12 @@ export default function RegisterPage() {
             )}
 
             <button type="submit" className="primary-btn" disabled={loading} style={{ width: "100%", border: 0, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.7 : 1, marginTop: "22px" }}>
-              {loading ? "Creating account..." : "Create Account"}
+              {loading ? t("auth.creating") : t("auth.createButton")}
             </button>
           </form>
 
           <p style={{ fontSize: "11px", color: "#66737b", textAlign: "center", margin: "20px 0 0" }}>
-            Already have an account? <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800 }}>Sign in</a>
+            {t("auth.already")} <a href="/sign-in" style={{ color: "#087c8b", fontWeight: 800 }}>{t("auth.signIn")}</a>
           </p>
         </div>
       </section>
