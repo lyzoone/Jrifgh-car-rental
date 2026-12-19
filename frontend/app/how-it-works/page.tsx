@@ -20,11 +20,7 @@ export default function HowItWorksPage() {
           <div>
             <span className="kicker"><SiteText id="how.startHere" /></span>
             <h2><SiteText id="how.heading" /></h2>
-            <p>
-              Tell us where and when you need a vehicle, choose the car that suits
-              your journey, and send us your request. You can arrange collection
-              at our office or request airport delivery.
-            </p>
+            <p><SiteText id="how.body" /></p>
             <div className="hero-actions">
               <a className="primary-btn" href="/#booking"><SiteText id="how.start" /></a>
               <a className="outline-btn" href="/#fleet"><SiteText id="how.fleet" /></a>
@@ -50,7 +46,7 @@ export default function HowItWorksPage() {
           <span className="kicker light"><SiteText id="how.ready" /></span>
           <h2><SiteText id="how.discover" /></h2>
           <p><SiteText id="how.discoverText" /></p>
-          <a className="white-btn" href="/#booking"><SiteText id="home.start" /> <span>→</span></a>
+          <a className="white-btn" href="/#booking"><SiteText id="how.start" /> <span>→</span></a>
         </div>
       </section>
     </main>
