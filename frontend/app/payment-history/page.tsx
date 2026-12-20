@@ -34,23 +34,25 @@ type Reservation = {
   reservation_status: string;
 };
 
-function money(value: string | number, currency: string) {
-  return `${new Intl.NumberFormat("en-US", {
+function money(value: string | number, currency: string, language: string) {
+  const locale = language === "ar" ? "ar-MA" : language === "fr" ? "fr-FR" : "en-US";
+  return `${new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(value))} ${currency}`;
 }
 
-function date(value: string | null) {
+function date(value: string | null, language: string) {
   if (!value) return "Not available";
+  const locale = language === "ar" ? "ar-MA" : language === "fr" ? "fr-FR" : "en-US";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? "Not available"
-    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(parsed);
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(parsed);
 }
 
 function Status({ value }: { value: string }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const successful = ["Paid", "Succeeded"].includes(value);
   const failed = value === "Failed";
   const statusKey = `payments.status.${value.toLowerCase()}`;
@@ -164,9 +166,9 @@ export default function PaymentHistoryPage() {
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", marginBottom: "20px" }}>
                 <SummaryCard title={t("payments.recorded")} value={payments.length} description={t("payments.allAttempts")} />
-                <SummaryCard title={t("payments.paidAmount")} value={money(paidTotal, payments.find((payment) => payment.currency)?.currency ?? "MAD")} description={t("payments.successfulRecords")} />
+                <SummaryCard title={t("payments.paidAmount")} value={money(paidTotal, payments.find((payment) => payment.currency)?.currency ?? "MAD", language)} description={t("payments.successfulRecords")} />
                 <SummaryCard title={t("payments.pending")} value={pendingCount} description={t("payments.awaiting")} />
-                <SummaryCard title={t("payments.refunds")} value={money(refundedTotal, refunds.find((refund) => refund.currency)?.currency ?? "MAD")} description={`${successfulRefunds.length} ${t("payments.completedRefunds")}`} />
+                <SummaryCard title={t("payments.refunds")} value={money(refundedTotal, refunds.find((refund) => refund.currency)?.currency ?? "MAD", language)} description={`${successfulRefunds.length} ${t("payments.completedRefunds")}`} />
               </div>
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "24px", marginBottom: "18px" }}>
@@ -183,12 +185,12 @@ export default function PaymentHistoryPage() {
                       <div key={payment.id} style={{ border: "1px solid #edf0f1", borderRadius: "5px", padding: "15px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
                         <div>
                           <strong style={{ display: "block", color: "#17323b", fontSize: "13px" }}>{reservationNumbers.get(payment.reservation_id) ?? t("payments.reservation")}</strong>
-                          <span style={{ display: "block", marginTop: "5px", color: "#718087", fontSize: "12px" }}>{date(payment.paid_at ?? payment.created_at)} · {payment.payment_method} · {payment.payment_provider}</span>
+                          <span style={{ display: "block", marginTop: "5px", color: "#718087", fontSize: "12px" }}>{date(payment.paid_at ?? payment.created_at, language)} · {payment.payment_method} · {payment.payment_provider}</span>
                           {payment.transaction_reference && <span style={{ display: "block", marginTop: "4px", color: "#849198", fontSize: "11px" }}>{t("payments.reference")} {payment.transaction_reference}</span>}
                           <a href={`/my-reservations/${payment.reservation_id}`} style={{ display: "inline-block", marginTop: "7px", color: "#087c8b", fontWeight: 800, fontSize: "11px", textDecoration: "none" }}>{t("payments.viewReservation")}</a>
                         </div>
                         <div style={{ textAlign: "right" }}>
-                          <strong style={{ display: "block", color: "#263b43", fontSize: "13px", marginBottom: "7px" }}>{money(payment.amount, payment.currency)}</strong>
+                          <strong style={{ display: "block", color: "#263b43", fontSize: "13px", marginBottom: "7px" }}>{money(payment.amount, payment.currency, language)}</strong>
                           <Status value={payment.payment_status} />
                         </div>
                       </div>
@@ -210,12 +212,12 @@ export default function PaymentHistoryPage() {
                     {refunds.map((refund) => (
                       <div key={refund.id} style={{ border: "1px solid #edf0f1", borderRadius: "5px", padding: "15px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
                         <div>
-                          <strong style={{ display: "block", color: "#17323b", fontSize: "13px" }}>{t("payments.refund")} · {date(refund.processed_at ?? refund.created_at)}</strong>
+                          <strong style={{ display: "block", color: "#17323b", fontSize: "13px" }}>{t("payments.refund")} · {date(refund.processed_at ?? refund.created_at, language)}</strong>
                           <span style={{ display: "block", marginTop: "5px", color: "#718087", fontSize: "12px" }}>{refund.refund_reason ?? t("payments.noReason")}</span>
                           {refund.refund_reference && <span style={{ display: "block", marginTop: "4px", color: "#849198", fontSize: "11px" }}>{t("payments.reference")} {refund.refund_reference}</span>}
                         </div>
                         <div style={{ textAlign: "right" }}>
-                          <strong style={{ display: "block", color: "#263b43", fontSize: "13px", marginBottom: "7px" }}>{money(refund.amount, refund.currency)}</strong>
+                          <strong style={{ display: "block", color: "#263b43", fontSize: "13px", marginBottom: "7px" }}>{money(refund.amount, refund.currency, language)}</strong>
                           <Status value={refund.refund_status} />
                         </div>
                       </div>
