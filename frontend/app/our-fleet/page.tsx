@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import VehicleImage from "../components/VehicleImage";
 import FleetPageCopy from "../components/FleetPageCopy";
+import VehicleLocalizedText from "../components/VehicleLocalizedText";
 import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../../lib/vehicles";
 
 export default function OurFleetPage() {
@@ -78,8 +79,8 @@ async function FleetVehicles() {
             )}
 
             <div className="car-meta">
-              <span>{vehicle.category}</span>
-              <span>{vehicle.availability_status}</span>
+              <span><VehicleLocalizedText value={vehicle.category} kind="category" /></span>
+              <span><VehicleLocalizedText value={vehicle.availability_status} kind="availability" /></span>
             </div>
 
             <div className="car-title-row">
