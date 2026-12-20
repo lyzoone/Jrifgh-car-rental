@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 type Reservation = {
   id: string;
@@ -28,6 +29,7 @@ function formatPrice(value: string | number, currency: string) {
 }
 
 export default function MyReservationsPage() {
+  const { t } = useLanguage();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -109,9 +111,9 @@ export default function MyReservationsPage() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">CUSTOMER AREA</span>
-          <h2>My Reservations</h2>
-          <p>View and manage your upcoming and previous JRIFGH car rentals.</p>
+          <span className="kicker">{t("account.kicker")}</span>
+          <h2>{t("reservations.title")}</h2>
+          <p>{t("reservations.intro")}</p>
         </div>
 
         <div style={{ maxWidth: "1050px", margin: "0 auto" }}>
@@ -123,20 +125,20 @@ export default function MyReservationsPage() {
 
           {loading ? (
             <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center", color: "#66737b" }}>
-              Loading your reservations...
+              {t("reservations.loading")}
             </div>
           ) : error ? (
             <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center" }}>
               <p style={{ color: "#963b32", margin: "0 0 14px" }}>{error}</p>
-              <a href="/sign-in" className="primary-btn" style={{ display: "inline-block" }}>Sign In</a>
+              <a href="/sign-in" className="primary-btn" style={{ display: "inline-block" }}>{t("account.signIn")}</a>
             </div>
           ) : reservations.length === 0 ? (
             <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px", textAlign: "center" }}>
-              <h3 style={{ margin: "0 0 9px", color: "#17323b", fontSize: "18px" }}>No reservations to display</h3>
+              <h3 style={{ margin: "0 0 9px", color: "#17323b", fontSize: "18px" }}>{t("reservations.none")}</h3>
               <p style={{ maxWidth: "560px", margin: "0 auto", color: "#66737b", fontSize: "13px", lineHeight: 1.7 }}>
-                You do not have any reservations linked to this account yet. Reservations submitted as a guest are not automatically linked to a login account.
+                {t("reservations.noneDesc")}
               </p>
-              <a href="/booking" className="primary-btn" style={{ display: "inline-block", marginTop: "18px" }}>Make a Reservation</a>
+              <a href="/booking" className="primary-btn" style={{ display: "inline-block", marginTop: "18px" }}>{t("reservations.make")}</a>
             </div>
           ) : (
             <div style={{ display: "grid", gap: "14px" }}>
@@ -147,17 +149,17 @@ export default function MyReservationsPage() {
                     <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "6px 12px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "14px", marginTop: "18px" }}>
-                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Pick-up</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.pickup_datetime)}</strong></div>
-                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Return</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.return_datetime)}</strong></div>
-                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Duration</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong></div>
-                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Total</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatPrice(reservation.total_price, reservation.currency)}</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservations.pickup")}</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.pickup_datetime)}</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservations.return")}</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatDate(reservation.return_datetime)}</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservations.duration")}</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong></div>
+                    <div><span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservations.total")}</span><strong style={{ color: "#263b43", fontSize: "13px" }}>{formatPrice(reservation.total_price, reservation.currency)}</strong></div>
                   </div>
                   <div style={{ marginTop: "18px", borderTop: "1px solid #edf0f1", paddingTop: "14px" }}>
                     <a
                       href={`/my-reservations/${reservation.id}`}
                       style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}
                     >
-                      View Reservation Details →
+                      {t("reservations.details")} →
                     </a>
                     {reservation.reservation_status === "Pending" && (
                       <button
@@ -177,7 +179,7 @@ export default function MyReservationsPage() {
                           opacity: cancellingId === reservation.id ? 0.6 : 1,
                         }}
                       >
-                        {cancellingId === reservation.id ? "Cancelling..." : "Cancel Reservation"}
+                        {cancellingId === reservation.id ? t("reservations.cancelling") : t("reservations.cancel")}
                       </button>
                     )}
                   </div>
@@ -187,8 +189,8 @@ export default function MyReservationsPage() {
           )}
 
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginTop: "20px" }}>
-            <a href="/my-account" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>← Back to My Account</a>
-            <a href="/our-fleet" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>Explore Our Fleet</a>
+            <a href="/my-account" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>{t("reservations.back")}</a>
+            <a href="/our-fleet" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>{t("reservations.explore")}</a>
           </div>
         </div>
       </section>

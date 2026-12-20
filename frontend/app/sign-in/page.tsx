@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "../components/LanguageProvider";
 
 type LoginResult = { message: string; role: "Customer" | "Admin" };
 
@@ -11,6 +12,7 @@ const AUTH_API_BASE_URL = "";
 
 export default function SignInPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -48,26 +50,26 @@ export default function SignInPage() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">WELCOME BACK</span>
-          <h2>Sign In to Your Account</h2>
-          <p>Access your reservations and manage your JRIFGH account.</p>
+          <span className="kicker">{t("auth.welcome")}</span>
+          <h2>{t("auth.signInTitle")}</h2>
+          <p>{t("auth.signInIntro")}</p>
         </div>
         <div style={{ maxWidth: "460px", margin: "0 auto", background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "30px" }}>
           <form onSubmit={handleSubmit}>
-            <label style={labelStyle}>Email address
+            <label style={labelStyle}>{t("auth.email")}
               <input required type="email" name="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" style={fieldStyle} />
             </label>
-            <label style={labelStyle}>Password
+            <label style={labelStyle}>{t("auth.password")}
               <input required type="password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" style={fieldStyle} />
             </label>
             <p style={{ textAlign: "right", marginTop: "10px", fontSize: "11px" }}>
-              <a href="/forgot-password" style={{ color: "#087c8b", fontWeight: 700 }}>Forgot password?</a>
+              <a href="/forgot-password" style={{ color: "#087c8b", fontWeight: 700 }}>{t("auth.forgot")}</a>
             </p>
             {error && <p role="alert" style={{ marginTop: "16px", padding: "12px", background: "#fff1f0", border: "1px solid #f0ceca", color: "#963b32", borderRadius: "4px", fontSize: "12px" }}>{error}</p>}
-            <button type="submit" className="primary-btn" disabled={loading} style={{ width: "100%", border: 0, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.7 : 1, marginTop: "22px" }}>{loading ? "Signing in..." : "Sign In"}</button>
+            <button type="submit" className="primary-btn" disabled={loading} style={{ width: "100%", border: 0, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.7 : 1, marginTop: "22px" }}>{loading ? t("auth.signingIn") : t("auth.signIn")}</button>
           </form>
           <p style={{ fontSize: "11px", color: "#66737b", textAlign: "center", margin: "20px 0 0" }}>
-            New to JRIFGH? <a href="/register" style={{ color: "#087c8b", fontWeight: 800 }}>Create an account</a>
+            {t("auth.new")} <a href="/register" style={{ color: "#087c8b", fontWeight: 800 }}>{t("auth.create")}</a>
           </p>
         </div>
       </section>

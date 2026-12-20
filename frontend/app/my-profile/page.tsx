@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 type CustomerProfile = {
   first_name: string;
@@ -25,6 +26,7 @@ const emptyProfile: CustomerProfile = {
 };
 
 export default function MyProfilePage() {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<CustomerProfile>(emptyProfile);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,7 +44,7 @@ export default function MyProfilePage() {
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          throw new Error(data.detail || "We could not load your profile. Please sign in again.");
+          throw new Error(data.detail || t("profile.loadError"));
         }
 
         setProfile({
@@ -56,7 +58,7 @@ export default function MyProfilePage() {
           country: data.country ?? "",
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to load your profile.");
+        setError(err instanceof Error ? err.message : t("profile.loadError"));
       } finally {
         setLoading(false);
       }
@@ -94,7 +96,7 @@ export default function MyProfilePage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.detail || "Your profile could not be saved.");
+        throw new Error(data.detail || t("profile.saveError"));
       }
 
       setProfile({
@@ -107,9 +109,9 @@ export default function MyProfilePage() {
         city: data.city ?? "",
         country: data.country ?? "",
       });
-      setMessage("Your profile has been updated.");
+      setMessage(t("profile.saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save your profile.");
+      setError(err instanceof Error ? err.message : t("profile.saveError"));
     } finally {
       setSaving(false);
     }
@@ -129,38 +131,38 @@ export default function MyProfilePage() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">CUSTOMER AREA</span>
-          <h2>My Profile</h2>
-          <p>View and manage the personal information associated with your JRIFGH account.</p>
+          <span className="kicker">{t("profile.kicker")}</span>
+          <h2>{t("profile.title")}</h2>
+          <p>{t("profile.intro")}</p>
         </div>
 
         <div style={{ maxWidth: "760px", margin: "0 auto" }}>
           <form onSubmit={saveProfile} style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "5px", padding: "28px" }}>
-            <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "17px" }}>Personal Information</h3>
+            <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "17px" }}>{t("profile.personal")}</h3>
             <p style={{ margin: "0 0 22px", color: "#66737b", fontSize: "12px", lineHeight: 1.7 }}>
-              These details are loaded from your secure customer account.
+              {t("profile.secure")}
             </p>
 
             {loading ? (
-              <p style={{ color: "#66737b", fontSize: "13px" }}>Loading your profile…</p>
+              <p style={{ color: "#66737b", fontSize: "13px" }}>{t("profile.loading")}</p>
             ) : (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
-                  <ProfileField label="First Name" value={profile.first_name} onChange={(value) => updateField("first_name", value)} style={fieldStyle} required />
-                  <ProfileField label="Last Name" value={profile.last_name} onChange={(value) => updateField("last_name", value)} style={fieldStyle} required />
-                  <ProfileField label="Email Address" type="email" value={profile.email} onChange={(value) => updateField("email", value)} style={fieldStyle} required />
-                  <ProfileField label="Phone Number" value={profile.phone} onChange={(value) => updateField("phone", value)} style={fieldStyle} required />
-                  <ProfileField label="Date of Birth" type="date" value={profile.date_of_birth ?? ""} onChange={(value) => updateField("date_of_birth", value)} style={fieldStyle} />
-                  <ProfileField label="City" value={profile.city ?? ""} onChange={(value) => updateField("city", value)} style={fieldStyle} />
-                  <ProfileField label="Country" value={profile.country ?? ""} onChange={(value) => updateField("country", value)} style={fieldStyle} />
-                  <ProfileField label="Address" value={profile.address ?? ""} onChange={(value) => updateField("address", value)} style={fieldStyle} />
+                  <ProfileField label={t("profile.first")} value={profile.first_name} onChange={(value) => updateField("first_name", value)} style={fieldStyle} required />
+                  <ProfileField label={t("profile.last")} value={profile.last_name} onChange={(value) => updateField("last_name", value)} style={fieldStyle} required />
+                  <ProfileField label={t("profile.email")} type="email" value={profile.email} onChange={(value) => updateField("email", value)} style={fieldStyle} required />
+                  <ProfileField label={t("profile.phone")} value={profile.phone} onChange={(value) => updateField("phone", value)} style={fieldStyle} required />
+                  <ProfileField label={t("profile.dob")} type="date" value={profile.date_of_birth ?? ""} onChange={(value) => updateField("date_of_birth", value)} style={fieldStyle} />
+                  <ProfileField label={t("profile.city")} value={profile.city ?? ""} onChange={(value) => updateField("city", value)} style={fieldStyle} />
+                  <ProfileField label={t("profile.country")} value={profile.country ?? ""} onChange={(value) => updateField("country", value)} style={fieldStyle} />
+                  <ProfileField label={t("profile.address")} value={profile.address ?? ""} onChange={(value) => updateField("address", value)} style={fieldStyle} />
                 </div>
 
                 {error && <p role="alert" style={{ margin: "18px 0 0", color: "#b42318", fontSize: "12px" }}>{error}</p>}
                 {message && <p role="status" style={{ margin: "18px 0 0", color: "#167447", fontSize: "12px" }}>{message}</p>}
 
                 <button type="submit" disabled={saving} style={{ width: "100%", marginTop: "24px", padding: "13px", border: 0, borderRadius: "3px", background: "#087c8b", color: "#fff", fontWeight: 800, fontSize: "12px", opacity: saving ? 0.65 : 1, cursor: saving ? "wait" : "pointer" }}>
-                  {saving ? "Saving…" : "Save Changes"}
+                  {saving ? t("profile.saving") : t("profile.save")}
                 </button>
               </>
             )}
@@ -169,10 +171,10 @@ export default function MyProfilePage() {
 
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginTop: "20px" }}>
             <a href="/my-account" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>
-              ← Back to My Account
+              {t("profile.back")}
             </a>
             <a href="/my-reservations" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>
-              My Reservations →
+              {t("profile.reservations")}
             </a>
           </div>
         </div>

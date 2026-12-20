@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 type GuestReservation = {
   reservation_number: string;
@@ -41,6 +42,7 @@ function formatPrice(value: string | number, currency: string) {
 }
 
 export default function GuestReservationPage() {
+  const { t } = useLanguage();
   const tokenRef = useRef<string | null>(null);
   const [reservation, setReservation] = useState<GuestReservation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +73,7 @@ export default function GuestReservationPage() {
       }
 
       if (!token) {
-        setError("This private reservation link is missing or incomplete. Please open the link from your JRIFGH email.");
+        setError(t("guest.missingToken"));
         setLoading(false);
         return;
       }
@@ -88,13 +90,13 @@ export default function GuestReservationPage() {
           throw new Error(
             typeof result.detail === "string"
               ? result.detail
-              : "This private reservation link is invalid or has expired."
+              : t("guest.invalidToken")
           );
         }
         if (!cancelled) setReservation(result as GuestReservation);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Your reservation could not be loaded.");
+          setError(err instanceof Error ? err.message : t("guest.loadFailed"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -120,7 +122,7 @@ export default function GuestReservationPage() {
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(typeof result.detail === "string" ? result.detail : "Checkout could not be started.");
+        throw new Error(typeof result.detail === "string" ? result.detail : t("guest.checkoutFailed"));
       }
       const checkout = result as PaymentCheckout;
       if (checkout.mode === "live" && checkout.checkout_url) {
@@ -128,7 +130,7 @@ export default function GuestReservationPage() {
         return;
       }
       if (checkout.mode !== "sandbox") {
-        throw new Error("A secure payment session was not returned. No payment was made.");
+        throw new Error(t("guest.noPayment"));
       }
       setPaymentCheckout(checkout);
     } catch (err) {
@@ -156,13 +158,13 @@ export default function GuestReservationPage() {
       );
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(typeof result.detail === "string" ? result.detail : "The payment result could not be recorded.");
+        throw new Error(typeof result.detail === "string" ? result.detail : t("guest.resultFailed"));
       }
       if (outcome === "success" && result.payment_status === "Paid") {
         setReservation(current => current ? { ...current, reservation_status: "Confirmed" } : current);
-        setPaymentMessage("Payment successful. Your reservation is confirmed.");
+        setPaymentMessage(t("guest.paymentSuccessMsg"));
       } else {
-        setPaymentMessage("Payment was marked as failed. Your reservation remains Pending. You can try again.");
+        setPaymentMessage(t("guest.paymentFailMsg"));
       }
       setPaymentCheckout(null);
     } catch (err) {
@@ -175,28 +177,28 @@ export default function GuestReservationPage() {
   return (
     <main>
       <section style={{ background: "#edf6f7", padding: "54px 20px 42px", textAlign: "center" }}>
-        <span className="kicker">PRIVATE GUEST ACCESS</span>
-        <h1 style={{ color: "#123c49", fontSize: "clamp(30px, 5vw, 44px)", margin: "12px 0" }}>Your JRIFGH Reservation</h1>
+        <span className="kicker">{t("guest.kicker")}</span>
+        <h1 style={{ color: "#123c49", fontSize: "clamp(30px, 5vw, 44px)", margin: "12px 0" }}>{t("guest.title")}</h1>
         <p style={{ maxWidth: "650px", margin: "0 auto", color: "#61747b", lineHeight: 1.7 }}>
-          This private page is available only through the secure link sent to your booking email.
+          {t("guest.intro")}
         </p>
       </section>
 
       <section style={{ maxWidth: "820px", margin: "0 auto", padding: "38px 20px 70px" }}>
         <div style={{ background: "#fff", border: "1px solid #e1e9eb", borderRadius: "12px", padding: "clamp(20px, 4vw, 32px)" }}>
           {loading ? (
-            <p role="status" style={{ textAlign: "center", color: "#61747b" }}>Securely loading your reservation...</p>
+            <p role="status" style={{ textAlign: "center", color: "#61747b" }}>{t("guest.loading")}</p>
           ) : error ? (
             <div role="alert" style={{ color: "#963b32", textAlign: "center", lineHeight: 1.7 }}>
-              <strong>We could not open this reservation.</strong>
+              <strong>{t("guest.openError")}</strong>
               <p>{error}</p>
-              <p>Please use the latest JRIFGH reservation email or contact our support team.</p>
+              <p>{t("guest.latestEmail")}</p>
             </div>
           ) : reservation ? (
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", borderBottom: "1px solid #e8eef0", paddingBottom: "18px" }}>
                 <div>
-                  <span style={{ color: "#718087", fontSize: "12px" }}>Reservation reference</span>
+                  <span style={{ color: "#718087", fontSize: "12px" }}>{t("guest.reference")}</span>
                   <h2 style={{ color: "#17323b", margin: "5px 0 0", fontSize: "21px" }}>{reservation.reservation_number}</h2>
                 </div>
                 <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "7px 13px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
@@ -207,33 +209,33 @@ export default function GuestReservationPage() {
                   <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "50%", background: "#d8eee0", color: "#17633b", fontSize: "23px", fontWeight: 800 }}>✓</span>
                     <div>
-                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>Your reservation is confirmed!</strong>
-                      <span style={{ color: "#315b43", fontSize: "13px" }}>Your booking is confirmed. Keep this reference for your records.</span>
+                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>{t("guest.confirmed")}</strong>
+                      <span style={{ color: "#315b43", fontSize: "13px" }}>{t("guest.confirmedText")}</span>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "18px" }}>
-                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>Print / Save Confirmation</button>
-                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>Return to Homepage</a>
+                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>{t("guest.print")}</button>
+                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>{t("guest.home")}</a>
                   </div>
                 </div>
               )}
 
               <div style={{ display: "grid", gap: "14px", marginTop: "20px" }}>
-                <DetailRow label="Customer" value={reservation.customer_name} />
-                <DetailRow label="Vehicle" value={`${reservation.vehicle_brand} ${reservation.vehicle_model} · ${reservation.vehicle_name}`} />
-                <DetailRow label="Pick-up" value={`${formatDate(reservation.pickup_datetime)} · ${reservation.pickup_location}`} />
-                <DetailRow label="Return" value={`${formatDate(reservation.return_datetime)} · ${reservation.return_location}`} />
-                <DetailRow label="Rental duration" value={`${reservation.rental_days} day(s)`} />
-                <DetailRow label="Recorded total" value={formatPrice(reservation.total_price, reservation.currency)} />
+                <DetailRow label={t("guest.customer")} value={reservation.customer_name} />
+                <DetailRow label={t("guest.vehicle")} value={`${reservation.vehicle_brand} ${reservation.vehicle_model} · ${reservation.vehicle_name}`} />
+                <DetailRow label={t("guest.pickup")} value={`${formatDate(reservation.pickup_datetime)} · ${reservation.pickup_location}`} />
+                <DetailRow label={t("guest.return")} value={`${formatDate(reservation.return_datetime)} · ${reservation.return_location}`} />
+                <DetailRow label={t("guest.duration")} value={`${reservation.rental_days} day(s)`} />
+                <DetailRow label={t("guest.total")} value={formatPrice(reservation.total_price, reservation.currency)} />
               </div>
 
               <div style={{ background: "#f1f7f8", borderRadius: "9px", padding: "18px", marginTop: "22px", color: "#526970", fontSize: "13px", lineHeight: 1.7 }}>
                 {reservation.reservation_status === "Confirmed" ? (
-                  <strong style={{ color: "#17633b" }}>Payment successful. Your reservation is confirmed.</strong>
+                  <strong style={{ color: "#17633b" }}>{t("guest.paymentSuccessMsg")}</strong>
                 ) : (
                   <>
-                    <strong style={{ display: "block", color: "#174c58", marginBottom: "6px" }}>Complete your payment</strong>
-                    Your reservation is Pending until payment succeeds. Continue below to open secure checkout.
+                    <strong style={{ display: "block", color: "#174c58", marginBottom: "6px" }}>{t("guest.completePayment")}</strong>
+                    {t("guest.pendingText")}
                     {!paymentCheckout ? (
                       <button
                         type="button"
@@ -241,12 +243,12 @@ export default function GuestReservationPage() {
                         disabled={paymentLoading}
                         style={{ width: "100%", marginTop: "14px", padding: "13px", border: 0, borderRadius: "8px", background: paymentLoading ? "#a9c2c7" : "#08717d", color: "#fff", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
                       >
-                        {paymentLoading ? "Preparing checkout..." : "Pay Now"}
+                        {paymentLoading ? t("guest.preparing") : t("guest.pay")}
                       </button>
                     ) : (
                       <>
                         <p style={{ margin: "12px 0", color: "#174c58" }}>
-                          Sandbox checkout: {formatPrice(paymentCheckout.amount, paymentCheckout.currency)}
+                          {t("guest.sandbox")}: {formatPrice(paymentCheckout.amount, paymentCheckout.currency)}
                         </p>
                         <button
                           type="button"
@@ -254,7 +256,7 @@ export default function GuestReservationPage() {
                           disabled={paymentLoading}
                           style={{ width: "100%", padding: "12px", border: 0, borderRadius: "8px", background: "#08717d", color: "#fff", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
                         >
-                          Simulate Successful Payment
+                          {t("guest.successButton")}
                         </button>
                         <button
                           type="button"
@@ -262,7 +264,7 @@ export default function GuestReservationPage() {
                           disabled={paymentLoading}
                           style={{ width: "100%", marginTop: "9px", padding: "12px", border: "1px solid #d7e1e4", borderRadius: "8px", background: "#fff", color: "#526970", fontWeight: 700, cursor: paymentLoading ? "not-allowed" : "pointer" }}
                         >
-                          Simulate Failed Payment
+                          {t("guest.failButton")}
                         </button>
                       </>
                     )}
@@ -275,7 +277,7 @@ export default function GuestReservationPage() {
           ) : null}
         </div>
         <p style={{ textAlign: "center", marginTop: "18px", color: "#829096", fontSize: "12px" }}>
-          Never forward your private reservation link. Anyone who has the link may be able to view this reservation until it expires.
+          {t("guest.privateWarning")}
         </p>
       </section>
     </main>

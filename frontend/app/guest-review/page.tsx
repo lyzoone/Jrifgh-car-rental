@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 export default function GuestReviewPage() {
+  const { t } = useLanguage();
   const [token, setToken] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -20,7 +22,7 @@ export default function GuestReviewPage() {
     if (reviewToken) {
       setToken(reviewToken);
     } else {
-      setError("This review link is missing or invalid.");
+      setError(t("guestReview.invalid"));
     }
   }, []);
 
@@ -40,14 +42,14 @@ export default function GuestReviewPage() {
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         throw new Error(
-          data?.detail || "Unable to submit your review. The link may have expired or already been used."
+          data?.detail || t("guestReview.submitError")
         );
       }
 
       setSubmitted(true);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Something went wrong. Please try again."
+        err instanceof Error ? err.message : t("guestReview.genericError")
       );
     } finally {
       setLoading(false);
@@ -60,29 +62,27 @@ export default function GuestReviewPage() {
         {submitted ? (
           <div className="py-8 text-center">
             <h1 className="text-2xl font-semibold text-slate-900">
-              Thank you for your review!
+              {t("guestReview.thanks")}
             </h1>
             <p className="mt-3 text-slate-600">
-              Your review has been submitted and will appear on our website
-              after it has been approved.
+              {t("guestReview.approval")}
             </p>
           </div>
         ) : (
           <>
             <h1 className="text-2xl font-semibold text-slate-900">
-              Share Your Experience
+              {t("guestReview.title")}
             </h1>
             <p className="mt-2 text-slate-600">
-              Thank you for choosing JRIFGH Car Rental. We would love to hear
-              about your experience.
+              {t("guestReview.intro")}
             </p>
 
             <form onSubmit={submitReview} className="mt-8 space-y-6">
               <div>
                 <label className="block text-sm font-medium text-slate-700">
-                  Your rating
+                  {t("guestReview.rating")}
                 </label>
-                <div className="mt-3 flex gap-2" role="group" aria-label="Rating">
+                <div className="mt-3 flex gap-2" role="group" aria-label={t("guestReview.rating")}>
                   {[1, 2, 3, 4, 5].map((value) => (
                     <button
                       key={value}
@@ -105,7 +105,7 @@ export default function GuestReviewPage() {
                   htmlFor="comment"
                   className="block text-sm font-medium text-slate-700"
                 >
-                  Your comments
+                  {t("guestReview.comments")}
                 </label>
                 <textarea
                   id="comment"
@@ -114,7 +114,7 @@ export default function GuestReviewPage() {
                   rows={5}
                   maxLength={2000}
                   required
-                  placeholder="Tell us how your rental experience went..."
+                  placeholder={t("guestReview.placeholder")}
                   className="mt-2 w-full rounded-lg border border-slate-300 p-3 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 />
               </div>
@@ -130,7 +130,7 @@ export default function GuestReviewPage() {
                 disabled={!token || loading}
                 className="w-full rounded-lg bg-teal-700 px-5 py-3 font-medium text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {loading ? "Submitting..." : "Submit Review"}
+                {loading ? t("guestReview.submitting") : t("guestReview.submit")}
               </button>
             </form>
           </>

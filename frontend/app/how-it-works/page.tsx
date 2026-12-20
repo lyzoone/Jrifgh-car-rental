@@ -1,48 +1,29 @@
+import SiteText from "../components/SiteText";
 export default function HowItWorksPage() {
   const steps = [
-    {
-      number: "01",
-      title: "Choose your locations",
-      description: "Select where you would like to pick up and return your vehicle. You can choose airport delivery or collection from our office.",
-    },
-    {
-      number: "02",
-      title: "Choose your dates",
-      description: "Enter your pick-up and return dates and times so we can check the rental period you need.",
-    },
-    {
-      number: "03",
-      title: "Choose your vehicle",
-      description: "Explore our fleet and select the vehicle that best fits your trip, passengers and luggage.",
-    },
-    {
-      number: "04",
-      title: "Send your booking request",
-      description: "Provide your contact details and review your request. Our team will follow up to confirm the arrangements.",
-    },
+    { number: "01", title: "how.step1", description: "how.step1d" },
+    { number: "02", title: "how.step2", description: "how.step2d" },
+    { number: "03", title: "how.step3", description: "how.step3d" },
+    { number: "04", title: "how.step4", description: "how.step4d" },
   ];
 
   return (
     <main>
       <section className="section">
         <div className="section-heading">
-          <span className="kicker">A SIMPLE WAY TO GET ON THE ROAD</span>
-          <h2>How It Works</h2>
-          <p>Four simple steps to arrange your car rental with JRIFGH and start exploring Morocco.</p>
+          <span className="kicker"><SiteText id="how.kicker" /></span>
+          <h2><SiteText id="how.title" /></h2>
+          <p><SiteText id="how.intro" /></p>
         </div>
 
         <div className="why-layout">
           <div>
-            <span className="kicker">YOUR JOURNEY STARTS HERE</span>
-            <h2>From choosing a car to planning your trip.</h2>
-            <p>
-              Tell us where and when you need a vehicle, choose the car that suits
-              your journey, and send us your request. You can arrange collection
-              at our office or request airport delivery.
-            </p>
+            <span className="kicker"><SiteText id="how.startHere" /></span>
+            <h2><SiteText id="how.heading" /></h2>
+            <p><SiteText id="how.body" /></p>
             <div className="hero-actions">
-              <a className="primary-btn" href="/#booking">Start Your Booking</a>
-              <a className="outline-btn" href="/#fleet">Explore Our Fleet</a>
+              <a className="primary-btn" href="/#booking"><SiteText id="how.start" /></a>
+              <a className="outline-btn" href="/#fleet"><SiteText id="how.fleet" /></a>
             </div>
           </div>
 
@@ -51,8 +32,8 @@ export default function HowItWorksPage() {
               <article className="benefit" key={step.number}>
                 <span>{step.number}</span>
                 <div>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
+                  <h3><SiteText id={step.title} /></h3>
+                  <p><SiteText id={step.description} /></p>
                 </div>
               </article>
             ))}
@@ -62,10 +43,10 @@ export default function HowItWorksPage() {
 
       <section className="discover">
         <div>
-          <span className="kicker light">READY TO EXPLORE?</span>
-          <h2>Discover Morocco.<br /><em>Make it yours.</em></h2>
-          <p>Choose your vehicle and let us help you plan the road ahead.</p>
-          <a className="white-btn" href="/#booking">Start Your Journey <span>→</span></a>
+          <span className="kicker light"><SiteText id="how.ready" /></span>
+          <h2><SiteText id="how.discover" /></h2>
+          <p><SiteText id="how.discoverText" /></p>
+          <a className="white-btn" href="/#booking"><SiteText id="how.start" /> <span>→</span></a>
         </div>
       </section>
     </main>

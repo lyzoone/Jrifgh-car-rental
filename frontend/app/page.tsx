@@ -1,12 +1,11 @@
 import { Suspense } from "react";
 import VehicleImage from "./components/VehicleImage";
+import HomeCopy from "./components/HomeCopy";
+import LocalizedHeroCopy from "./components/LocalizedHeroCopy";
+import LocalizedReviewText from "./components/LocalizedReviewText";
 import { getVehicleFallbackImages, getVehicles, type Vehicle } from "../lib/vehicles";
 
-const benefits = [
-  ["01", "Unbeatable pricing", "Clear, competitive rates with no surprises."],
-  ["02", "Friendly local support", "Our team is here before, during and after your rental."],
-  ["03", "Flexible pick-up", "Choose airport delivery or collect from our office."],
-];
+const benefits = ["01", "02", "03"];
 
 const reviews = [
   ["“", "The booking was simple and the team made collecting the car in Rabat easy. A great way to explore Morocco.", "Sarah M.", "United Kingdom"],
@@ -91,13 +90,10 @@ async function HomepageHeroVisual() {
 
 async function HomepageHeroCopy() {
   const heroContent = await getHomepageHeroContent();
-  const headlineParts = heroContent.headline.split(". ");
   return (
     <div className="hero-copy">
-      <span className="kicker">{heroContent.tagline}</span>
-      <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : heroContent.headline}</h1>
-      <p>{heroContent.description}</p>
-      <div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div>
+      <LocalizedHeroCopy tagline={heroContent.tagline} headline={heroContent.headline} description={heroContent.description} />
+      <div className="hero-actions"><a className="primary-btn" href="/booking"><HomeCopy id="bookNow" /></a><a className="outline-btn" href="#fleet"><HomeCopy id="seeCars" /></a></div>
     </div>
   );
 }
@@ -107,7 +103,7 @@ export default function Home() {
     <main>
       <section className="hero">
         <div className="hero-shape shape-one" /><div className="hero-shape shape-two" />
-        <Suspense fallback={<div className="hero-copy"><span className="kicker">{defaultHeroContent.tagline}</span><h1>YOUR JOURNEY.<br /><span>YOUR MOROCCO.</span></h1><p>{defaultHeroContent.description}</p><div className="hero-actions"><a className="primary-btn" href="/booking">Book Now</a><a className="outline-btn" href="#fleet">See All Cars</a></div></div>}>
+        <Suspense fallback={<div className="hero-copy"><LocalizedHeroCopy tagline={defaultHeroContent.tagline} headline={defaultHeroContent.headline} description={defaultHeroContent.description} /><div className="hero-actions"><a className="primary-btn" href="/booking"><HomeCopy id="bookNow" /></a><a className="outline-btn" href="#fleet"><HomeCopy id="seeCars" /></a></div></div>}>
           <HomepageHeroCopy />
         </Suspense>
         <Suspense fallback={<div className="hero-visual"><div className="hero-car-panel"><img src="/vehicles/dacia-duster-morocco.jpg" alt="JRIFGH vehicle ready for a journey through Morocco" /></div><span className="hero-stamp">DRIVE MOROCCO<br /><b>YOUR WAY</b></span></div>}>
@@ -117,35 +113,35 @@ export default function Home() {
 
       <section className="booking-wrap" id="booking">
         <form className="booking-bar" action="#fleet">
-          <div className="booking-field"><label htmlFor="pickup-location">PICK-UP LOCATION</label><select id="pickup-location" defaultValue="Rabat"><option>Rabat</option><option>Temara</option><option>Casablanca</option><option>Marrakech</option><option>Agadir</option><option>Fes</option></select></div>
-          <div className="booking-field"><label htmlFor="pickup-date">PICK-UP DATE</label><input id="pickup-date" type="date" /></div>
-          <div className="booking-field"><label htmlFor="pickup-time">TIME</label><input id="pickup-time" type="time" /></div>
-          <div className="booking-field"><label htmlFor="drop-location">DROP-OFF LOCATION</label><select id="drop-location" defaultValue="Rabat"><option>Rabat</option><option>Temara</option><option>Casablanca</option><option>Marrakech</option><option>Agadir</option><option>Fes</option></select></div>
-          <div className="booking-field"><label htmlFor="return-date">RETURN DATE</label><input id="return-date" type="date" /></div>
-          <div className="booking-field"><label htmlFor="return-time">TIME</label><input id="return-time" type="time" /></div>
-          <button type="submit">SEARCH <span>→</span></button>
+          <div className="booking-field"><label htmlFor="pickup-location"><HomeCopy id="bookingPickup" /></label><select id="pickup-location" defaultValue="Rabat"><option>Rabat</option><option>Temara</option><option>Casablanca</option><option>Marrakech</option><option>Agadir</option><option>Fes</option></select></div>
+          <div className="booking-field"><label htmlFor="pickup-date"><HomeCopy id="bookingDate" /></label><input id="pickup-date" type="date" /></div>
+          <div className="booking-field"><label htmlFor="pickup-time"><HomeCopy id="time" /></label><input id="pickup-time" type="time" /></div>
+          <div className="booking-field"><label htmlFor="drop-location"><HomeCopy id="drop" /></label><select id="drop-location" defaultValue="Rabat"><option>Rabat</option><option>Temara</option><option>Casablanca</option><option>Marrakech</option><option>Agadir</option><option>Fes</option></select></div>
+          <div className="booking-field"><label htmlFor="return-date"><HomeCopy id="returnDate" /></label><input id="return-date" type="date" /></div>
+          <div className="booking-field"><label htmlFor="return-time"><HomeCopy id="time" /></label><input id="return-time" type="time" /></div>
+          <button type="submit"><HomeCopy id="search" /> <span>→</span></button>
         </form>
       </section>
 
       <section className="why section" id="why">
-        <div className="section-heading"><span className="kicker">THE JRIFGH DIFFERENCE</span><h2>Why Choose Us?</h2><p>We take care of the details so you can focus on enjoying the journey.</p></div>
+        <div className="section-heading"><span className="kicker"><HomeCopy id="whyKicker" /></span><h2><HomeCopy id="whyTitle" /></h2><p><HomeCopy id="whyIntro" /></p></div>
         <div className="why-layout">
-          <div className="why-photo"><img src="/vehicles/morocco-coast.jpg" alt="Moroccan Atlantic coast and coastal scenery" /><span className="photo-label">READY FOR THE ROAD</span></div>
-          <div className="benefit-list">{benefits.map(([number,title,description])=><article className="benefit" key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div>
+          <div className="why-photo"><img src="/vehicles/morocco-coast.jpg" alt="Moroccan Atlantic coast and coastal scenery" /><span className="photo-label"><HomeCopy id="ready" /></span></div>
+          <div className="benefit-list">{benefits.map((number, index)=><article className="benefit" key={number}><span>{number}</span><div><h3><HomeCopy id={index === 0 ? "benefit1" : index === 1 ? "benefit2" : "benefit3"} /></h3><p><HomeCopy id={index === 0 ? "benefit1Text" : index === 1 ? "benefit2Text" : "benefit3Text"} /></p></div></article>)}</div>
         </div>
       </section>
 
       <section className="fleet section" id="fleet">
-        <div className="section-heading"><span className="kicker">FIND YOUR PERFECT RIDE</span><h2>Our Exclusive Collection</h2><p>Choose a car that fits your plans, your comfort and your budget.</p></div>
-        <Suspense fallback={<p>Loading our vehicles...</p>}><HomeFleetVehicles /></Suspense>
-        <a href="/our-fleet" className="view-fleet">View All Vehicles <span>→</span></a>
+        <div className="section-heading"><span className="kicker"><HomeCopy id="fleetKicker" /></span><h2><HomeCopy id="fleetTitle" /></h2><p><HomeCopy id="fleetIntro" /></p></div>
+        <Suspense fallback={<p><HomeCopy id="loadingVehicles" /></p>}><HomeFleetVehicles /></Suspense>
+        <a href="/our-fleet" className="view-fleet"><HomeCopy id="viewAll" /> <span>→</span></a>
       </section>
 
-      <Suspense fallback={<section className="reviews section"><p>Loading customer reviews...</p></section>}>
+      <Suspense fallback={<section className="reviews section"><p><HomeCopy id="reviewLoading" /></p></section>}>
         <CustomerReviews />
       </Suspense>
 
-      <section className="discover" id="how"><div><span className="kicker light">MADE FOR DISCOVERY</span><h2>Discover Morocco.<br /><em>Make it yours.</em></h2><p>From the Atlantic coast to the Atlas Mountains, take the scenic route and make every mile memorable.</p><a className="white-btn" href="#booking">Start Your Journey <span>→</span></a></div></section>
+      <section className="discover" id="how"><div><span className="kicker light"><HomeCopy id="discoverKicker" /></span><h2><HomeCopy id="discoverTitle" /></h2><p><HomeCopy id="discoverText" /></p><a className="white-btn" href="#booking"><HomeCopy id="start" /> <span>→</span></a></div></section>
     </main>
   );
 }
@@ -157,7 +153,7 @@ async function CustomerReviews() {
 
   return (
     <section className="reviews section" id="reviews">
-      <div className="section-heading"><span className="kicker">CUSTOMER STORIES</span><h2>What Our Happy Customers Say</h2><p>Good service makes every journey better.</p></div>
+      <div className="section-heading"><span className="kicker"><HomeCopy id="reviewKicker" /></span><h2><HomeCopy id="reviewTitle" /></h2><p><HomeCopy id="reviewIntro" /></p></div>
       <div className="review-grid">
         {[
           ...approvedReviews.map((review) => ({
@@ -180,10 +176,10 @@ async function CustomerReviews() {
             <div className="stars" aria-label={`${review.rating} out of 5 stars`}>
               {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}
             </div>
-            <p>{review.quote}</p>
+            <LocalizedReviewText quote={review.quote} detail={review.detail} />
             <div className="review-person">
               <span className="person-avatar">{review.name.charAt(0)}</span>
-              <span><b>{review.name}</b><small>{review.detail}</small></span>
+              <span><b>{review.name}</b></span>
             </div>
           </article>
         ))}
@@ -198,11 +194,11 @@ async function HomeFleetVehicles() {
   try {
     vehicles = await getVehicles();
   } catch {
-    return <p role="alert">We couldn’t load our vehicles right now. Please try again shortly.</p>;
+    return <p role="alert"><HomeCopy id="fleetError" /></p>;
   }
 
   if (vehicles.length === 0) {
-    return <p>Our vehicles are being added to the fleet. Please check back soon.</p>;
+    return <p><HomeCopy id="empty" /></p>;
   }
 
   return (
@@ -222,7 +218,7 @@ async function HomeFleetVehicles() {
                 style={{ width: "100%", objectFit: "cover" }}
               />
             ) : (
-              <div className="car-image">PHOTO COMING SOON</div>
+              <div className="car-image"><HomeCopy id="photo" /></div>
             )}
             <div className="car-meta">
               <span>{vehicle.category}</span>
@@ -232,8 +228,8 @@ async function HomeFleetVehicles() {
               <h3><a href={`/vehicle/${vehicle.id}`}>{vehicle.name}</a></h3>
             </div>
             <div className="car-book">
-              <span>{vehicle.daily_rate} MAD / day</span>
-              <a href={`/vehicle/${vehicle.id}`}>View Details →</a>
+              <span>{vehicle.daily_rate} MAD<HomeCopy id="perDay" /></span>
+              <a href={`/vehicle/${vehicle.id}`}><><HomeCopy id="viewDetails" /> →</></a>
             </div>
           </article>
         );

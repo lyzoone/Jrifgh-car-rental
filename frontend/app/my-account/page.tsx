@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "../components/LanguageProvider";
 
 type CustomerProfile = {
   first_name: string;
@@ -63,6 +64,7 @@ function DashboardCard({
 }
 
 export default function MyAccountPage() {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -138,57 +140,57 @@ export default function MyAccountPage() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">CUSTOMER AREA</span>
-          <h2>My Account</h2>
-          <p>Your JRIFGH reservations and account information in one place.</p>
+          <span className="kicker">{t("account.kicker")}</span>
+          <h2>{t("account.title")}</h2>
+          <p>{t("account.intro")}</p>
         </div>
 
         <div style={{ maxWidth: "1050px", margin: "0 auto" }}>
           {loading ? (
             <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "28px", textAlign: "center", color: "#66737b" }}>
-              Loading your account...
+              {t("account.loading")}
             </div>
           ) : error ? (
             <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "28px", textAlign: "center" }}>
               <p style={{ color: "#963b32", margin: "0 0 16px", fontSize: "13px" }}>{error}</p>
-              <a href="/sign-in" className="primary-btn" style={{ display: "inline-block" }}>Sign In</a>
+              <a href="/sign-in" className="primary-btn" style={{ display: "inline-block" }}>{t("account.signIn")}</a>
             </div>
           ) : (
             <>
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "24px", marginBottom: "18px" }}>
-                <span className="kicker">WELCOME BACK</span>
+                <span className="kicker">{t("account.welcome")}</span>
                 <h3 style={{ margin: "8px 0 5px", color: "#17323b", fontSize: "22px" }}>
                   {profile?.first_name || profile?.last_name
                     ? `Hello, ${[profile.first_name, profile.last_name].filter(Boolean).join(" ")}`
-                    : "Welcome to your account"}
+                     : t("account.welcomeText")}
                 </h3>
                 <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>{profile?.email}</p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", marginTop: "18px" }}>
-                  <a href="/my-profile" className="primary-btn">Manage My Profile</a>
-                  <a href="/my-reservations" className="secondary-btn">View My Reservations</a>
+                  <a href="/my-profile" className="primary-btn">{t("account.manageProfile")}</a>
+                  <a href="/my-reservations" className="secondary-btn">{t("account.viewReservations")}</a>
                 </div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "14px", marginBottom: "20px" }}>
-                <DashboardCard title="Total Reservations" value={reservations.length} description="All reservations linked to your account." href="/my-reservations" />
-                <DashboardCard title="Upcoming Rentals" value={upcomingReservations.length} description="Pending or confirmed rentals that have not ended." href="/my-reservations" />
-                <DashboardCard title="Pending Requests" value={pendingReservations.length} description="Reservations waiting for confirmation." href="/my-reservations" />
+                <DashboardCard title={t("account.total")} value={reservations.length} description={t("account.totalDesc")} href="/my-reservations" />
+                <DashboardCard title={t("account.upcoming")} value={upcomingReservations.length} description={t("account.upcomingDesc")} href="/my-reservations" />
+                <DashboardCard title={t("account.pending")} value={pendingReservations.length} description={t("account.pendingDesc")} href="/my-reservations" />
               </div>
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "24px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
                   <div>
-                    <h3 style={{ margin: "0 0 5px", color: "#17323b", fontSize: "17px" }}>Recent Reservations</h3>
-                    <p style={{ margin: 0, color: "#718087", fontSize: "12px" }}>Your latest booking activity.</p>
+                    <h3 style={{ margin: "0 0 5px", color: "#17323b", fontSize: "17px" }}>{t("account.recent")}</h3>
+                    <p style={{ margin: 0, color: "#718087", fontSize: "12px" }}>{t("account.latest")}</p>
                   </div>
-                  <a href="/my-reservations" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>View All →</a>
+                  <a href="/my-reservations" style={{ color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>{t("account.viewAll")} →</a>
                 </div>
 
                 {recentReservations.length === 0 ? (
                   <div style={{ border: "1px dashed #d5e0e3", borderRadius: "5px", padding: "26px 18px", textAlign: "center" }}>
-                    <h4 style={{ margin: "0 0 7px", color: "#354b53", fontSize: "14px" }}>No reservations yet</h4>
-                    <p style={{ margin: "0 0 15px", color: "#849198", fontSize: "12px" }}>When you book a JRIFGH vehicle while signed in, your reservations will appear here.</p>
-                    <a href="/our-fleet" className="primary-btn" style={{ display: "inline-block" }}>Explore Our Fleet</a>
+                    <h4 style={{ margin: "0 0 7px", color: "#354b53", fontSize: "14px" }}>{t("account.none")}</h4>
+                    <p style={{ margin: "0 0 15px", color: "#849198", fontSize: "12px" }}>{t("account.noneDesc")}</p>
+                    <a href="/our-fleet" className="primary-btn" style={{ display: "inline-block" }}>{t("account.explore")}</a>
                   </div>
                 ) : (
                   <div style={{ display: "grid", gap: "10px" }}>
@@ -209,8 +211,8 @@ export default function MyAccountPage() {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px", marginTop: "18px" }}>
-                <DashboardCard title="My Profile" value="Personal details" description="View and update your contact information." href="/my-profile" />
-                <DashboardCard title="Payment History" value="Transactions" description="Review payments and refunds related to your rentals." href="/payment-history" />
+                <DashboardCard title={t("account.profile")} value={t("account.personal")} description={t("account.update")} href="/my-profile" />
+                <DashboardCard title={t("account.payments")} value={t("account.transactions")} description={t("account.paymentsDesc")} href="/payment-history" />
               </div>
             </>
           )}
