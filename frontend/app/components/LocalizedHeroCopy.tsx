@@ -42,10 +42,10 @@ export default function LocalizedHeroCopy({ tagline, headline, description }: Pr
   const headlineParts = localizedHeadline.split(". ");
 
   return (
-    <div className="hero-copy">
+    <>
       <span className="kicker">{localizedTagline}</span>
       <h1>{headlineParts.length > 1 ? <>{headlineParts[0]}.<br /><span>{headlineParts.slice(1).join(". ")}</span></> : localizedHeadline}</h1>
       <p>{localizedDescription}</p>
-    </div>
+    </>
   );
 }
