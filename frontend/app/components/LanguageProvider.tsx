@@ -517,6 +517,14 @@ const translations: Record<string, Record<Language, string>> = {
   "reservation.simFailure": { en: "Simulate Failed Payment", fr: "Simuler un paiement échoué", ar: "محاكاة فشل الدفع" },
   "reservation.special": { en: "Special requests", fr: "Demandes spéciales", ar: "طلبات خاصة" },
   "reservation.back": { en: "← Back to My Reservations", fr: "← Retour à mes réservations", ar: "→ العودة إلى حجوزاتي" },
+  "reservation.signin": { en: "Please sign in to view this reservation.", fr: "Veuillez vous connecter pour consulter cette réservation.", ar: "يرجى تسجيل الدخول لعرض هذا الحجز." },
+  "reservation.loadError": { en: "Reservation details could not be loaded.", fr: "Impossible de charger les détails de la réservation.", ar: "تعذر تحميل تفاصيل الحجز." },
+  "reservation.checkoutError": { en: "Checkout could not be started.", fr: "Impossible de démarrer le paiement.", ar: "تعذر بدء عملية الدفع." },
+  "reservation.sandboxMissing": { en: "A sandbox payment session was not returned. No payment was made.", fr: "Aucune session de paiement de test n’a été renvoyée. Aucun paiement n’a été effectué.", ar: "لم يتم إرجاع جلسة دفع تجريبية. لم يتم إجراء أي دفع." },
+  "reservation.sandboxResultError": { en: "The sandbox result could not be recorded.", fr: "Le résultat du paiement de test n’a pas pu être enregistré.", ar: "تعذر تسجيل نتيجة الدفع التجريبي." },
+  "reservation.paymentSuccess": { en: "Sandbox payment successful. Payment recorded and reservation confirmed.", fr: "Paiement de test réussi. Paiement enregistré et réservation confirmée.", ar: "نجح الدفع التجريبي. تم تسجيل الدفع وتأكيد الحجز." },
+  "reservation.paymentFailed": { en: "Sandbox payment marked as Failed. Your reservation remains Pending.", fr: "Paiement de test marqué comme échoué. Votre réservation reste en attente.", ar: "تم وضع علامة فشل على الدفع التجريبي. لا يزال حجزك معلقاً." },
+  "reservation.paymentNotFinal": { en: "The payment result was not final. Please refresh and check the payment status.", fr: "Le résultat du paiement n’est pas définitif. Actualisez la page et vérifiez le statut du paiement.", ar: "نتيجة الدفع غير نهائية. يرجى تحديث الصفحة والتحقق من حالة الدفع." },
 };
 
 type LanguageContextValue = {
