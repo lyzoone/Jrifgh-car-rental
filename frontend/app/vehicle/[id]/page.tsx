@@ -71,10 +71,10 @@ async function VehicleDetailsPageContent({
           />
 
           <div>
-            <span className="kicker">{vehicle.category.toUpperCase()}</span>
+            <span className="kicker"><VehicleLocalizedText value={vehicle.category} kind="category" /></span>
             <h1 style={{ fontSize: "clamp(32px, 5vw, 52px)", margin: "12px 0" }}>{vehicle.name}</h1>
             <p style={{ color: "#66737b", lineHeight: 1.8 }}>
-              <VehicleLocalizedText value={vehicle.description || `${vehicle.brand} ${vehicle.model}`} kind="description" />
+              <VehicleLocalizedText value={vehicle.description || `${vehicle.brand} ${vehicle.model}`} kind="description" brand={vehicle.brand} model={vehicle.model} />
             </p>
 
             <h2 style={{ marginTop: "28px" }}><VehicleText id="details" /></h2>
