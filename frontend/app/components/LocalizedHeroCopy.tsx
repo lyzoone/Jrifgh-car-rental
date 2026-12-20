@@ -23,22 +23,14 @@ const defaultTranslations = {
   },
 };
 
-const defaults = {
-  tagline: "RENT. EXPLORE. EXPERIENCE.",
-  headline: "YOUR JOURNEY. YOUR MOROCCO.",
-  description: "Discover Morocco with the freedom of your own car. Choose the right vehicle, pick your location and enjoy the road.",
-};
-
-function translatedText(text: string, key: keyof typeof defaults, language: "en" | "fr" | "ar") {
-  if (text.trim() !== defaults[key]) return text;
-  return language === "en" ? text : defaultTranslations[key][language];
-}
-
 export default function LocalizedHeroCopy({ tagline, headline, description }: Props) {
   const { language } = useLanguage();
-  const localizedTagline = translatedText(tagline, "tagline", language);
-  const localizedHeadline = translatedText(headline, "headline", language);
-  const localizedDescription = translatedText(description, "description", language);
+
+  // The homepage hero copy is translated by selected language, regardless
+  // of punctuation or edits in the database-provided English source text.
+  const localizedTagline = language === "en" ? tagline : defaultTranslations.tagline[language];
+  const localizedHeadline = language === "en" ? headline : defaultTranslations.headline[language];
+  const localizedDescription = language === "en" ? description : defaultTranslations.description[language];
   const headlineParts = localizedHeadline.split(". ");
 
   return (
