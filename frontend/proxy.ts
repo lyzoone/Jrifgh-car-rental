@@ -1,6 +1,13 @@
+import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const ACCESS_COOKIE = "jrifgh_preview_access";
+
+function createAccessToken(password: string): string {
+  return createHmac("sha256", password)
+    .update("jrifgh-preview-access")
+    .digest("hex");
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,10 +26,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const expectedToken = process.env.COMING_SOON_ACCESS_TOKEN;
+  const password = process.env.COMING_SOON_PASSWORD;
   const suppliedToken = request.cookies.get(ACCESS_COOKIE)?.value;
 
-  if (expectedToken && suppliedToken === expectedToken) {
+  if (password && suppliedToken === createAccessToken(password)) {
     return NextResponse.next();
   }
 
