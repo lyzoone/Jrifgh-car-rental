@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 export const metadata = {
   title: "Coming Soon | JRIFGH Car Rental",
   description: "JRIFGH Car Rental is preparing to welcome you to Morocco.",
@@ -43,14 +41,6 @@ export default function ComingSoonPage() {
         </p>
         <div style={{ width: 56, height: 3, margin: "34px auto", borderRadius: 4, background: "#c3a15a" }} />
         <p style={{ margin: 0, color: "#718185", fontSize: 13 }}>Rabat · Morocco</p>
-        <Link href="/private-access" style={{
-          display: "inline-block",
-          marginTop: 34,
-          color: "#718185",
-          fontSize: 12,
-          textDecoration: "underline",
-          textUnderlineOffset: 4,
-        }}>Private access</Link>
       </section>
     </main>
   );
