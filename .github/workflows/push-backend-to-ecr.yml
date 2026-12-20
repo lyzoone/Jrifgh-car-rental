@@ -25,7 +25,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::561140017805:role/JRIFGH-GitHub-Actions-Role
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-west-3
 
       - name: Login to Amazon ECR
@@ -151,7 +151,6 @@ jobs:
           fi
 
           echo "=== PREVIOUSLY STARTED TASK DETAILS ==="
-          aws ecs describe-tasks --cluster jrifgh-production --tasks e23b3acc100345f6af0a875d3982a619 1e6f7c45126b4e0f8b48526c9ba7e324 --query 'tasks[].{task:taskArn,lastStatus:lastStatus,desiredStatus:desiredStatus,taskDefinition:taskDefinitionArn,stopCode:stopCode,stoppedReason:stoppedReason,startedAt:startedAt,stoppedAt:stoppedAt,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' --output json || true
 
           echo "=== PUBLIC API HEALTH ==="
           curl -sS -i --max-time 15 https://api.jrifghcar.com/ || true
