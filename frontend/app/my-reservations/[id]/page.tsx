@@ -75,22 +75,24 @@ type CustomerReview = {
   created_at: string;
 };
 
-function date(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+function date(value: string, language: string) {
+  const locale = language === "ar" ? "ar-MA" : language === "fr" ? "fr-FR" : "en-US";
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
 }
 
-function money(value: string | number, currency: string) {
-  return new Intl.NumberFormat("en-US", {
+function money(value: string | number, currency: string, language: string) {
+  const locale = language === "ar" ? "ar-MA" : language === "fr" ? "fr-FR" : "en-US";
+  return new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(value)) + " " + currency;
 }
 
 function ReservationDetailsContent() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const params = useParams<{ id: string }>();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -328,7 +330,7 @@ function ReservationDetailsContent() {
                         <strong style={{ display: "block", color: "#263b43", fontSize: "13px" }}>
                           {entry.old_status ? `${entry.old_status} → ${entry.new_status}` : entry.new_status}
                         </strong>
-                        <span style={{ display: "block", color: "#718087", fontSize: "12px", marginTop: "4px" }}>{date(entry.created_at)}</span>
+                        <span style={{ display: "block", color: "#718087", fontSize: "12px", marginTop: "4px" }}>{date(entry.created_at, language)}</span>
                         {entry.change_reason && <p style={{ margin: "5px 0 0", color: "#66737b", fontSize: "12px", lineHeight: 1.6 }}>{entry.change_reason}</p>}
                       </li>
                     ))}
@@ -434,12 +436,12 @@ function ReservationDetailsContent() {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
                   <div>
                     <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservation.pickup")}</span>
-                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.pickup_datetime)}</strong>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.pickup_datetime, language)}</strong>
                     <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{pickup ? `${pickup.name}, ${pickup.city}, ${pickup.country}` : t("reservation.pickupUnavailable")}</p>
                   </div>
                   <div>
                     <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservation.return")}</span>
-                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.return_datetime)}</strong>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.return_datetime, language)}</strong>
                     <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{returned ? `${returned.name}, ${returned.city}, ${returned.country}` : t("reservation.returnUnavailable")}</p>
                   </div>
                   <div>
@@ -452,18 +454,18 @@ function ReservationDetailsContent() {
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
                 <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>{t("reservation.priceBreakdown")}</h3>
                 {[
-                  [t("reservation.dailyRate"), money(reservation.daily_rate, reservation.currency)],
-                  [t("reservation.base"), money(reservation.base_amount, reservation.currency)],
-                  [t("reservation.discount"), `− ${money(reservation.discount_amount, reservation.currency)}`],
-                  [t("reservation.charges"), money(reservation.additional_charges, reservation.currency)],
-                  [t("reservation.tax"), money(reservation.tax_amount, reservation.currency)],
+                  [t("reservation.dailyRate"), money(reservation.daily_rate, reservation.currency, language)],
+                  [t("reservation.base"), money(reservation.base_amount, reservation.currency, language)],
+                  [t("reservation.discount"), `− ${money(reservation.discount_amount, reservation.currency, language)}`],
+                  [t("reservation.charges"), money(reservation.additional_charges, reservation.currency, language)],
+                  [t("reservation.tax"), money(reservation.tax_amount, reservation.currency, language)],
                 ].map(([label, value]) => (
                   <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", color: "#66737b", fontSize: "13px" }}>
                     <span>{label}</span><span>{value}</span>
                   </div>
                 ))}
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", borderTop: "1px solid #e3e9eb", marginTop: "8px", paddingTop: "14px", color: "#17323b", fontWeight: 800 }}>
-                  <span>{t("reservation.total")}</span><span>{money(reservation.total_price, reservation.currency)}</span>
+                  <span>{t("reservation.total")}</span><span>{money(reservation.total_price, reservation.currency, language)}</span>
                 </div>
               </div>
 
@@ -483,7 +485,7 @@ function ReservationDetailsContent() {
                     </button>
                   ) : (
                     <div>
-                      <p style={{ color: "#263b43", fontSize: "13px" }}>Sandbox checkout prepared: <strong>{money(paymentCheckout.amount, paymentCheckout.currency)}</strong></p>
+                      <p style={{ color: "#263b43", fontSize: "13px" }}>Sandbox checkout prepared: <strong>{money(paymentCheckout.amount, paymentCheckout.currency, language)}</strong></p>
                       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                         <button type="button" onClick={() => void completeSandboxPayment("success")} disabled={paymentLoading}
                           style={{ border: 0, borderRadius: "6px", background: "#17633b", color: "#fff", padding: "11px 16px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer" }}>
