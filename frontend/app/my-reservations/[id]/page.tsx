@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { useLanguage } from "../../components/LanguageProvider";
 
 type Reservation = {
   id: string;
@@ -89,6 +90,7 @@ function money(value: string | number, currency: string) {
 }
 
 function ReservationDetailsContent() {
+  const { t } = useLanguage();
   const params = useParams<{ id: string }>();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -116,11 +118,11 @@ function ReservationDetailsContent() {
           cache: "no-store",
         });
         if (response.status === 401) {
-          throw new Error("Please sign in to view this reservation.");
+          throw new Error(t("reservation.signin"));
         }
         const data = await response.json();
         if (!response.ok) {
-          throw new Error(typeof data.detail === "string" ? data.detail : "Reservation details could not be loaded.");
+          throw new Error(typeof data.detail === "string" ? data.detail : t("reservation.loadError"));
         }
 
         const [vehicleResponse, locationsResponse, historyResponse] = await Promise.all([
@@ -182,11 +184,11 @@ function ReservationDetailsContent() {
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(typeof result.detail === "string" ? result.detail : "Checkout could not be started.");
+        throw new Error(typeof result.detail === "string" ? result.detail : t("reservation.checkoutError"));
       }
       const checkout = result as PaymentCheckout;
       if (checkout.mode !== "sandbox" || !checkout.sandbox_completion_path) {
-        throw new Error("A sandbox payment session was not returned. No payment was made.");
+        throw new Error(t("reservation.sandboxMissing"));
       }
       setPaymentCheckout(checkout);
     } catch (err) {
@@ -211,17 +213,17 @@ function ReservationDetailsContent() {
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(typeof result.detail === "string" ? result.detail : "The sandbox result could not be recorded.");
+        throw new Error(typeof result.detail === "string" ? result.detail : t("reservation.sandboxResultError"));
       }
       if (result.payment_status === "Paid") {
         setReservation((current) => current ? { ...current, reservation_status: "Confirmed" } : current);
-        setPaymentMessage("Sandbox payment successful. Payment recorded and reservation confirmed.");
+        setPaymentMessage("{t("reservation.paymentSuccess")}");
         setPaymentCheckout(null);
       } else if (result.payment_status === "Failed") {
-        setPaymentMessage("Sandbox payment marked as Failed. Your reservation remains Pending.");
+        setPaymentMessage("{t("reservation.paymentFailed")}");
         setPaymentCheckout(null);
       } else {
-        throw new Error("The payment result was not final. Please refresh and check the payment status.");
+        throw new Error(t("reservation.paymentNotFinal"));
       }
     } catch (err) {
       setPaymentError(err instanceof Error ? err.message : "The sandbox result could not be recorded.");
@@ -279,14 +281,14 @@ function ReservationDetailsContent() {
     <main>
       <section className="section" style={{ background: "#f7f9f9", minHeight: "620px" }}>
         <div className="section-heading">
-          <span className="kicker">CUSTOMER AREA</span>
-          <h2>Reservation Details</h2>
-          <p>Review the vehicle, rental schedule, locations, and price for your reservation.</p>
+          <span className="kicker">{t("reservation.kicker")}</span>
+          <h2>{t("reservation.title")}</h2>
+          <p>{t("reservation.intro")}</p>
         </div>
 
         <div style={{ maxWidth: "900px", margin: "0 auto" }}>
           {loading ? (
-            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "28px", textAlign: "center" }}>Loading reservation details...</div>
+            <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "28px", textAlign: "center" }}>{t("reservation.loading")}</div>
           ) : error ? (
             <div role="alert" style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "24px", color: "#963b32" }}>{error}</div>
           ) : reservation ? (
@@ -294,7 +296,7 @@ function ReservationDetailsContent() {
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                   <div>
-                    <span style={{ color: "#718087", fontSize: "12px" }}>Reservation reference</span>
+                    <span style={{ color: "#718087", fontSize: "12px" }}>{t("reservation.reference")}</span>
                     <h3 style={{ margin: "5px 0 0", color: "#17323b", fontSize: "20px" }}>{reservation.reservation_number}</h3>
                   </div>
                   <span style={{ background: "#edf6f7", color: "#17515c", borderRadius: "20px", padding: "7px 13px", fontSize: "12px", fontWeight: 700 }}>{reservation.reservation_status}</span>
@@ -306,19 +308,19 @@ function ReservationDetailsContent() {
                   <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "50%", background: "#d8eee0", color: "#17633b", fontSize: "23px", fontWeight: 800 }}>✓</span>
                     <div>
-                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>Your reservation is confirmed!</strong>
-                      <span style={{ color: "#315b43", fontSize: "13px" }}>Your booking is confirmed. Keep this reference for your records.</span>
+                      <strong style={{ display: "block", color: "#17633b", fontSize: "19px" }}>{t("reservation.confirmed")}</strong>
+                      <span style={{ color: "#315b43", fontSize: "13px" }}>{t("reservation.keepReference")}</span>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "18px" }}>
-                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>Print / Save Confirmation</button>
-                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>Return to Homepage</a>
+                    <button type="button" onClick={() => window.print()} style={{ border: "1px solid #9fc9ad", borderRadius: "7px", background: "#fff", color: "#17633b", padding: "11px 15px", fontWeight: 700, cursor: "pointer" }}>{t("reservation.print")}</button>
+                    <a href="/" style={{ display: "inline-block", borderRadius: "7px", background: "#08717d", color: "#fff", padding: "11px 15px", fontWeight: 700, textDecoration: "none" }}>{t("reservation.home")}</a>
                   </div>
                 </div>
               )}
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Reservation Status History</h3>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>{t("reservation.history")}</h3>
                 {statusHistory.length > 0 ? (
                   <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "14px" }}>
                     {statusHistory.map((entry) => (
@@ -332,34 +334,34 @@ function ReservationDetailsContent() {
                     ))}
                   </ol>
                 ) : (
-                  <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>No status changes have been recorded yet.</p>
+                  <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>{t("reservation.noHistory")}</p>
                 )}
               </div>
 
               {reservation.reservation_status === "Completed" && (
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "17px" }}>Share Your Experience</h3>
+                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "17px" }}>{t("reservation.shareExperience")}</h3>
                   <p style={{ margin: "0 0 16px", color: "#66737b", fontSize: "13px" }}>
-                    How was your rental experience?
+                    {t("reservation.howExperience")}
                   </p>
 
                   {existingReview ? (
                     <div role="status" style={{ background: "#edf6f7", borderRadius: "7px", padding: "14px", color: "#17515c", fontSize: "13px" }}>
                       <strong>
-                        Your review: {"★".repeat(existingReview.rating)}
+                        {t("reservation.yourReview")} {"★".repeat(existingReview.rating)}
                         {"☆".repeat(5 - existingReview.rating)}
                       </strong>
                       <p style={{ margin: "7px 0", color: "#425b62" }}>
                         {existingReview.comment}
                       </p>
                       <span>
-                        Review status: <strong>{existingReview.review_status}</strong>
+                        {t("reservation.reviewStatus")} <strong>{existingReview.review_status}</strong>
                       </span>
                       {existingReview.review_status === "Pending" && (
-                        <p>Your review will appear on our homepage after admin approval.</p>
+                        <p>{t("reservation.pendingApproval")}</p>
                       )}
                       {existingReview.review_status === "Rejected" && (
-                        <p>This review was not approved for publication.</p>
+                        <p>{t("reservation.rejected")}</p>
                       )}
                     </div>
                   ) : (
@@ -371,22 +373,22 @@ function ReservationDetailsContent() {
                       style={{ display: "grid", gap: "12px" }}
                     >
                       <label style={{ color: "#263b43", fontSize: "13px", fontWeight: 700 }}>
-                        Your rating
+                        {t("reservation.rating")}
                         <select
                           value={reviewRating}
                           onChange={(event) => setReviewRating(Number(event.target.value))}
                           style={{ display: "block", marginTop: "7px", padding: "11px", border: "1px solid #cbd7da", borderRadius: "6px" }}
                         >
-                          <option value={5}>5 – Excellent</option>
-                          <option value={4}>4 – Very good</option>
-                          <option value={3}>3 – Good</option>
-                          <option value={2}>2 – Fair</option>
-                          <option value={1}>1 – Poor</option>
+                          <option value={5}>5 – {t("reservation.excellent")}</option>
+                          <option value={4}>4 – {t("reservation.veryGood")}</option>
+                          <option value={3}>3 – {t("reservation.good")}</option>
+                          <option value={2}>2 – {t("reservation.fair")}</option>
+                          <option value={1}>1 – {t("reservation.poor")}</option>
                         </select>
                       </label>
 
                       <label style={{ color: "#263b43", fontSize: "13px", fontWeight: 700 }}>
-                        Your review
+                        {t("reservation.review")}
                         <textarea
                           value={reviewComment}
                           onChange={(event) => setReviewComment(event.target.value)}
@@ -394,7 +396,7 @@ function ReservationDetailsContent() {
                           maxLength={2000}
                           required
                           rows={4}
-                          placeholder="Tell us about your rental experience..."
+                          placeholder={t("reservation.reviewPlaceholder")}
                           style={{ display: "block", marginTop: "7px", width: "100%", boxSizing: "border-box", padding: "12px", border: "1px solid #cbd7da", borderRadius: "6px", resize: "vertical", font: "inherit" }}
                         />
                       </label>
@@ -408,7 +410,7 @@ function ReservationDetailsContent() {
                         disabled={reviewSubmitting || reviewComment.trim().length < 10}
                         style={{ justifySelf: "start", border: 0, borderRadius: "6px", background: "#08717d", color: "#fff", padding: "12px 18px", fontWeight: 700, cursor: "pointer" }}
                       >
-                        {reviewSubmitting ? "Submitting..." : "Submit Review"}
+                        {reviewSubmitting ? t("reservation.submitting") : t("reservation.submitReview")}
                       </button>
                     </form>
                   )}
@@ -416,7 +418,7 @@ function ReservationDetailsContent() {
               )}
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Vehicle</h3>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>{t("reservation.vehicle")}</h3>
                 {vehicle ? (
                   <>
                     <strong style={{ color: "#263b43" }}>{vehicle.brand} {vehicle.model} — {vehicle.name}</strong>
@@ -424,60 +426,60 @@ function ReservationDetailsContent() {
                       {vehicle.year ? `${vehicle.year} · ` : ""}{vehicle.transmission} · {vehicle.fuel_type} · {vehicle.seats} seats · {vehicle.luggage_capacity} bags
                     </div>
                   </>
-                ) : <p>Vehicle information is unavailable.</p>}
+                ) : <p>{t("reservation.vehicleUnavailable")}</p>}
               </div>
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Rental schedule and locations</h3>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>{t("reservation.schedule")}</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
                   <div>
-                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Pick-up date and time</span>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservation.pickup")}</span>
                     <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.pickup_datetime)}</strong>
-                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{pickup ? `${pickup.name}, ${pickup.city}, ${pickup.country}` : "Pickup location unavailable"}</p>
+                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{pickup ? `${pickup.name}, ${pickup.city}, ${pickup.country}` : t("reservation.pickupUnavailable")}</p>
                   </div>
                   <div>
-                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Return date and time</span>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservation.return")}</span>
                     <strong style={{ color: "#263b43", fontSize: "13px" }}>{date(reservation.return_datetime)}</strong>
-                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{returned ? `${returned.name}, ${returned.city}, ${returned.country}` : "Return location unavailable"}</p>
+                    <p style={{ color: "#66737b", fontSize: "13px", margin: "7px 0 0" }}>{returned ? `${returned.name}, ${returned.city}, ${returned.country}` : t("reservation.returnUnavailable")}</p>
                   </div>
                   <div>
-                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>Rental duration</span>
-                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} days</strong>
+                    <span style={{ display: "block", color: "#718087", fontSize: "12px" }}>{t("reservation.duration")}</span>
+                    <strong style={{ color: "#263b43", fontSize: "13px" }}>{reservation.rental_days} {t("reservation.days")}</strong>
                   </div>
                 </div>
               </div>
 
               <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>Price breakdown</h3>
+                <h3 style={{ margin: "0 0 16px", color: "#17323b", fontSize: "17px" }}>{t("reservation.priceBreakdown")}</h3>
                 {[
-                  ["Daily rate", money(reservation.daily_rate, reservation.currency)],
-                  ["Base amount", money(reservation.base_amount, reservation.currency)],
-                  ["Discount", `− ${money(reservation.discount_amount, reservation.currency)}`],
-                  ["Additional charges", money(reservation.additional_charges, reservation.currency)],
-                  ["Tax", money(reservation.tax_amount, reservation.currency)],
+                  [t("reservation.dailyRate"), money(reservation.daily_rate, reservation.currency)],
+                  [t("reservation.base"), money(reservation.base_amount, reservation.currency)],
+                  [t("reservation.discount"), `− ${money(reservation.discount_amount, reservation.currency)}`],
+                  [t("reservation.charges"), money(reservation.additional_charges, reservation.currency)],
+                  [t("reservation.tax"), money(reservation.tax_amount, reservation.currency)],
                 ].map(([label, value]) => (
                   <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", color: "#66737b", fontSize: "13px" }}>
                     <span>{label}</span><span>{value}</span>
                   </div>
                 ))}
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", borderTop: "1px solid #e3e9eb", marginTop: "8px", paddingTop: "14px", color: "#17323b", fontWeight: 800 }}>
-                  <span>Total</span><span>{money(reservation.total_price, reservation.currency)}</span>
+                  <span>{t("reservation.total")}</span><span>{money(reservation.total_price, reservation.currency)}</span>
                 </div>
               </div>
 
 
               {(reservation.reservation_status === "Pending" || paymentMessage) && (
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                  <h3 style={{ margin: "0 0 10px", color: "#17323b", fontSize: "17px" }}>Payment</h3>
+                  <h3 style={{ margin: "0 0 10px", color: "#17323b", fontSize: "17px" }}>{t("reservation.payment")}</h3>
                   <p style={{ color: "#66737b", fontSize: "13px", lineHeight: 1.7, margin: "0 0 14px" }}>
-                    Complete a simulated sandbox payment for this pending reservation. No real money or card details are used.
+                    {t("reservation.sandboxInfo")}
                   </p>
                   {paymentError && <p role="alert" style={{ color: "#963b32", fontSize: "13px" }}>{paymentError}</p>}
                   {paymentMessage && <p role="status" style={{ color: "#17633b", fontSize: "13px" }}>{paymentMessage}</p>}
                   {!paymentCheckout ? (
                     <button type="button" onClick={() => void startSandboxCheckout()} disabled={paymentLoading}
                       style={{ border: 0, borderRadius: "6px", background: "#08717d", color: "#fff", padding: "12px 18px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer", opacity: paymentLoading ? 0.65 : 1 }}>
-                      {paymentLoading ? "Preparing checkout..." : "Pay Now (Sandbox)"}
+                      {paymentLoading ? t("reservation.prepare") : t("reservation.paySandbox")}
                     </button>
                   ) : (
                     <div>
@@ -485,11 +487,11 @@ function ReservationDetailsContent() {
                       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                         <button type="button" onClick={() => void completeSandboxPayment("success")} disabled={paymentLoading}
                           style={{ border: 0, borderRadius: "6px", background: "#17633b", color: "#fff", padding: "11px 16px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer" }}>
-                          {paymentLoading ? "Processing..." : "Simulate Successful Payment"}
+                          {paymentLoading ? t("reservation.processing") : t("reservation.simSuccess")}
                         </button>
                         <button type="button" onClick={() => void completeSandboxPayment("failure")} disabled={paymentLoading}
                           style={{ border: "1px solid #963b32", borderRadius: "6px", background: "#fff", color: "#963b32", padding: "11px 16px", fontWeight: 700, cursor: paymentLoading ? "wait" : "pointer" }}>
-                          Simulate Failed Payment
+                          {t("reservation.simFailure")}
                         </button>
                       </div>
                     </div>
@@ -499,14 +501,14 @@ function ReservationDetailsContent() {
 
               {reservation.special_requests && (
                 <div style={{ background: "#fff", border: "1px solid #e3e9eb", borderRadius: "8px", padding: "22px", marginBottom: "16px" }}>
-                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "16px" }}>Special requests</h3>
+                  <h3 style={{ margin: "0 0 8px", color: "#17323b", fontSize: "16px" }}>{t("reservation.special")}</h3>
                   <p style={{ margin: 0, color: "#66737b", fontSize: "13px" }}>{reservation.special_requests}</p>
                 </div>
               )}
             </>
           ) : null}
 
-          <a href="/my-reservations" style={{ display: "inline-block", marginTop: "8px", color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>← Back to My Reservations</a>
+          <a href="/my-reservations" style={{ display: "inline-block", marginTop: "8px", color: "#087c8b", fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>{t("reservation.back")}</a>
         </div>
       </section>
     </main>
