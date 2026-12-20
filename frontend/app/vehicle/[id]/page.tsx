@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import VehicleGallery from "../../components/VehicleGallery";
 import VehicleText from "../../components/VehicleText";
+import VehicleLocalizedText from "../../components/VehicleLocalizedText";
 import { getVehicle, getVehicleFallbackImages } from "../../../lib/vehicles";
 
 export default function VehicleDetailsPage(props: { params: Promise<{ id: string }> }) {
@@ -73,17 +74,17 @@ async function VehicleDetailsPageContent({
             <span className="kicker">{vehicle.category.toUpperCase()}</span>
             <h1 style={{ fontSize: "clamp(32px, 5vw, 52px)", margin: "12px 0" }}>{vehicle.name}</h1>
             <p style={{ color: "#66737b", lineHeight: 1.8 }}>
-              {vehicle.description || `${vehicle.brand} ${vehicle.model}`}
+              <VehicleLocalizedText value={vehicle.description || `${vehicle.brand} ${vehicle.model}`} kind="description" />
             </p>
 
             <h2 style={{ marginTop: "28px" }}><VehicleText id="details" /></h2>
             <ul style={{ color: "#66737b", lineHeight: 2, paddingLeft: "20px" }}>
               {vehicle.year && <li><><VehicleText id="year" />: {vehicle.year}</></li>}
-              <li><><VehicleText id="transmission" />: {vehicle.transmission}</></li>
-              <li><><VehicleText id="fuel" />: {vehicle.fuel_type}</></li>
+              <li><><VehicleText id="transmission" />: <VehicleLocalizedText value={vehicle.transmission} kind="transmission" /></></li>
+              <li><><VehicleText id="fuel" />: <VehicleLocalizedText value={vehicle.fuel_type} kind="fuel" /></></li>
               <li><><VehicleText id="seats" />: {vehicle.seats}</></li>
               <li><><VehicleText id="luggage" />: {vehicle.luggage_capacity}</></li>
-              <li><><VehicleText id="availability" />: {vehicle.availability_status}</></li>
+              <li><><VehicleText id="availability" />: <VehicleLocalizedText value={vehicle.availability_status} kind="availability" /></></li>
             </ul>
 
             <p style={{ fontSize: "20px", fontWeight: 700, color: "#075d6b", marginTop: "20px" }}>
