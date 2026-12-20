@@ -35,7 +35,23 @@ export default function LocalizedReviewText({
   sampleIndex?: number;
 }) {
   const { language } = useLanguage();
-  const known = knownReviews.find((review) => review.en.trim() === quote.trim());
+  const normalize = (value: string) =>
+    value
+      .normalize("NFKD")
+      .toLocaleLowerCase()
+      .replace(/[’‘]/g, "'")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+  const normalizedQuote = normalize(quote);
+  const known = knownReviews.find((review) => {
+    const normalizedEnglish = normalize(review.en);
+    return (
+      normalizedQuote === normalizedEnglish ||
+      normalizedQuote.includes(normalizedEnglish) ||
+      normalizedEnglish.includes(normalizedQuote)
+    );
+  });
 
   const localizedQuote =
     language === "en" || !known
