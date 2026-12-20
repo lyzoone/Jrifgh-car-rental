@@ -81,7 +81,7 @@ function SummaryCard({ title, value, description }: { title: string; value: stri
 }
 
 export default function PaymentHistoryPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
