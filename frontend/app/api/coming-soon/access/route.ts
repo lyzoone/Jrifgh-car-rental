@@ -1,7 +1,13 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const ACCESS_COOKIE = "jrifgh_preview_access";
+
+function createAccessToken(password: string): string {
+  return createHmac("sha256", password)
+    .update("jrifgh-preview-access")
+    .digest("hex");
+}
 
 function matchesSecret(input: string, expected: string): boolean {
   const inputBuffer = Buffer.from(input);
@@ -11,11 +17,10 @@ function matchesSecret(input: string, expected: string): boolean {
 
 export async function POST(request: NextRequest) {
   const password = process.env.COMING_SOON_PASSWORD;
-  const accessToken = process.env.COMING_SOON_ACCESS_TOKEN;
 
-  if (!password || !accessToken) {
+  if (!password) {
     return NextResponse.json(
-      { message: "Private access has not been configured yet." },
+      { message: "Private access has not been configured yet. Add COMING_SOON_PASSWORD to the Preview environment." },
       { status: 503 },
     );
   }
@@ -35,7 +40,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json({ success: true });
   response.cookies.set({
     name: ACCESS_COOKIE,
-    value: accessToken,
+    value: createAccessToken(password),
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
