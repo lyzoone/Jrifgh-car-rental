@@ -53,6 +53,8 @@ function Status({ value }: { value: string }) {
   const { t } = useLanguage();
   const successful = ["Paid", "Succeeded"].includes(value);
   const failed = value === "Failed";
+  const statusKey = `payments.status.${value.toLowerCase()}`;
+  const translatedStatus = t(statusKey);
   return (
     <span style={{
       display: "inline-block",
@@ -62,7 +64,7 @@ function Status({ value }: { value: string }) {
       color: successful ? "#276344" : failed ? "#963b32" : "#245965",
       fontSize: "11px",
       fontWeight: 800,
-    }}>{t(`payments.status.${value.toLowerCase()}`)}</span>
+    }}>{translatedStatus === statusKey ? value : translatedStatus}</span>
   );
 }
 
