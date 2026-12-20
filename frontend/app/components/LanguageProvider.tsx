@@ -453,6 +453,18 @@ const translations: Record<string, Record<Language, string>> = {
   "payments.status.partially paid": { en: "Partially Paid", fr: "Partiellement payé", ar: "مدفوع جزئياً" },
   "payments.status.partially refunded": { en: "Partially Refunded", fr: "Partiellement remboursé", ar: "مسترد جزئياً" },
   "payments.status.refunded": { en: "Refunded", fr: "Remboursé", ar: "مسترد" },
+  "guestReview.invalid": { en: "This review link is missing or invalid.", fr: "Ce lien d’avis est manquant ou invalide.", ar: "رابط التقييم هذا مفقود أو غير صالح." },
+  "guestReview.submitError": { en: "Unable to submit your review. The link may have expired or already been used.", fr: "Impossible d’envoyer votre avis. Le lien a peut-être expiré ou a déjà été utilisé.", ar: "تعذر إرسال تقييمك. ربما انتهت صلاحية الرابط أو تم استخدامه بالفعل." },
+  "guestReview.genericError": { en: "Something went wrong. Please try again.", fr: "Une erreur s’est produite. Veuillez réessayer.", ar: "حدث خطأ ما. يرجى المحاولة مرة أخرى." },
+  "guestReview.thanks": { en: "Thank you for your review!", fr: "Merci pour votre avis !", ar: "شكراً لك على تقييمك!" },
+  "guestReview.approval": { en: "Your review has been submitted and will appear on our website after it has been approved.", fr: "Votre avis a été envoyé et apparaîtra sur notre site après approbation.", ar: "تم إرسال تقييمك وسيظهر على موقعنا بعد الموافقة عليه." },
+  "guestReview.title": { en: "Share Your Experience", fr: "Partagez votre expérience", ar: "شارك تجربتك" },
+  "guestReview.intro": { en: "Thank you for choosing JRIFGH Car Rental. We would love to hear about your experience.", fr: "Merci d’avoir choisi JRIFGH Car Rental. Nous aimerions connaître votre expérience.", ar: "شكراً لاختيارك JRIFGH لتأجير السيارات. يسعدنا معرفة تجربتك." },
+  "guestReview.rating": { en: "Your rating", fr: "Votre note", ar: "تقييمك" },
+  "guestReview.comments": { en: "Your comments", fr: "Vos commentaires", ar: "تعليقك" },
+  "guestReview.placeholder": { en: "Tell us how your rental experience went...", fr: "Racontez-nous votre expérience de location...", ar: "أخبرنا عن تجربتك في استئجار السيارة..." },
+  "guestReview.submitting": { en: "Submitting...", fr: "Envoi en cours...", ar: "جارٍ الإرسال..." },
+  "guestReview.submit": { en: "Submit Review", fr: "Envoyer l’avis", ar: "إرسال التقييم" },
 };
 
 type LanguageContextValue = {
