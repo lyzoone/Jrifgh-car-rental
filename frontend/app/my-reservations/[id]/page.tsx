@@ -219,10 +219,10 @@ function ReservationDetailsContent() {
       }
       if (result.payment_status === "Paid") {
         setReservation((current) => current ? { ...current, reservation_status: "Confirmed" } : current);
-        setPaymentMessage("{t("reservation.paymentSuccess")}");
+        setPaymentMessage(t("reservation.paymentSuccess"));
         setPaymentCheckout(null);
       } else if (result.payment_status === "Failed") {
-        setPaymentMessage("{t("reservation.paymentFailed")}");
+        setPaymentMessage(t("reservation.paymentFailed"));
         setPaymentCheckout(null);
       } else {
         throw new Error(t("reservation.paymentNotFinal"));
