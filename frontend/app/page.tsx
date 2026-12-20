@@ -169,7 +169,6 @@ async function CustomerReviews() {
             name,
             detail: place,
             rating: 5,
-            sampleIndex: index,
           })),
         ].slice(0, 6).map((review) => (
           <article className="review-card" key={review.id}>
@@ -177,7 +176,7 @@ async function CustomerReviews() {
             <div className="stars" aria-label={`${review.rating} out of 5 stars`}>
               {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}
             </div>
-            <LocalizedReviewText quote={review.quote} detail={review.detail} sampleIndex={"sampleIndex" in review ? review.sampleIndex : undefined} />
+            <LocalizedReviewText quote={review.quote} detail={review.detail} />
             <div className="review-person">
               <span className="person-avatar">{review.name.charAt(0)}</span>
               <span><b>{review.name}</b></span>
