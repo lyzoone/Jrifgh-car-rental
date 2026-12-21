@@ -13,7 +13,7 @@ The objective is to automate deployments while controlling access to production 
 The repository contains four GitHub Actions workflow files:
 
 Workflow	Purpose
-diagnose-ecs.yml	Performs ECS deployment and infrastructure diagnostics.
+diagnose-ecs.yml    Performs ECS service and infrastructure diagnostics.
 frontend-build-check.yml	Runs frontend build validation.
 push-backend-to-ecr.yml	Builds and publishes backend images and deploys the backend to ECS.
 validate-vehicle-save.yml	Validates vehicle-save functionality through an automated workflow.
@@ -99,9 +99,9 @@ This helps prevent deployment of a new backend version when its required databas
 
 After successful migration, the workflow updates:
 
-* ECS cluster: jrifgh-production
-* ECS service: jrifgh-backend-service
-* Task definition family: jrifgh-backend-task
+* ECS cluster: Production application cluster.
+* ECS service: Backend application service.
+* Task definition family: Backend application task definition.
 
 ECS then deploys the updated backend container.
 
