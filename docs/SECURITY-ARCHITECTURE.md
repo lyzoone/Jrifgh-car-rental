@@ -274,3 +274,25 @@ JRIFGH is both a production-oriented car rental platform and a practical cloud s
 It demonstrates hands-on experience with AWS architecture, identity federation, IAM permissions, secrets management, container deployment, and CI/CD security.
 
 The project also documents security review findings and opportunities for continuous improvement.
+
+## 12. Automated DevSecOps Security Scanning
+
+JRIFGH integrates four security tools into its GitHub Actions security pipeline.
+
+| Tool | Purpose |
+|---|---|
+| npm audit | Identifies known vulnerabilities in frontend npm dependencies. |
+| pip-audit | Identifies known vulnerabilities in backend Python dependencies. |
+| GitHub CodeQL | Analyzes Python and JavaScript/TypeScript source code for security issues. |
+| Trivy | Scans backend Docker images for operating-system and library vulnerabilities. |
+
+These tools provide multiple layers of security analysis:
+
+* Dependency vulnerability detection.
+* Static application security testing (SAST).
+* Container image vulnerability scanning.
+* Automated security checks within CI/CD workflows.
+
+Trivy is configured as a deployment gate for HIGH and CRITICAL vulnerability findings. A failed scan stops the workflow before the subsequent deployment steps.
+
+Together, these tools strengthen the JRIFGH development lifecycle by identifying security issues before application changes are deployed.
