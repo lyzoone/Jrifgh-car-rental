@@ -1,0 +1,5 @@
+[allowlist]
+description = "False positive: FastAPI docs_url configuration"
+commits = ["d4aa21079af1a093319f9b165607170d83b77ab0"]
+paths = ['''backend/app/main\.py''']
+regexes = ['''docs_url=None''']
