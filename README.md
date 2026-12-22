@@ -105,6 +105,19 @@ Implemented security mechanisms include:
 
 The security documentation explains the architecture and the controls in greater detail.
 
+### Automated DevSecOps Security Scanning
+
+JRIFGH integrates four automated tools into GitHub Actions:
+
+| Tool | Purpose | Workflow |
+|---|---|---|
+| **npm audit** | Checks frontend npm dependencies for known vulnerabilities. | `.github/workflows/frontend-build-check.yml` |
+| **pip-audit** | Checks Python backend dependencies for known vulnerabilities. | `.github/workflows/validate-vehicle-save.yml` |
+| **CodeQL** | Performs static code analysis to identify potential security vulnerabilities. | `.github/workflows/codeql-analysis.yml` |
+| **Trivy** | Scans the backend Docker image for operating-system and library vulnerabilities. HIGH and CRITICAL findings fail the workflow. | `.github/workflows/push-backend-to-ecr.yml` |
+
+These checks complement the AWS and application security controls described above. Their implementation and pipeline integration are documented in [CI/CD Security](docs/CI-CD-SECURITY.md) and [Security Architecture](docs/SECURITY-ARCHITECTURE.md).
+
 ⸻
 
 Security Documentation
