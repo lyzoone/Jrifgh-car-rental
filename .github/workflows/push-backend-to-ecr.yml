@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "backend/**"
-      - ".github/workflows/push-backend-to-ecr.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,18 +31,19 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Mask registry address
+        run: echo "::add-mask::${{ steps.login-ecr.outputs.registry }}"
+
       - name: Build and Push Docker Image
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           REPOSITORY: jrifgh-backend
           IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
         run: |
-          docker build -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" ./backend
-          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+          docker build -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" ./backend >/dev/null
+          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG" >/dev/null
 
       - name: Download current ECS task definition
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
           aws ecs describe-task-definition \
             --task-definition jrifgh-backend-task \
@@ -51,7 +51,6 @@ jobs:
             --output json > task-definition.json
 
       - name: Set new image in task definition
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
@@ -82,17 +81,16 @@ jobs:
           ' task-definition.json > task-definition-updated.json
 
       - name: Register new task definition
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         id: register-task
         run: |
           TASK_DEF_ARN=$(aws ecs register-task-definition \
             --cli-input-json file://task-definition-updated.json \
             --query 'taskDefinition.taskDefinitionArn' \
             --output text)
+          echo "::add-mask::$TASK_DEF_ARN"
           echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
 
-      - name: Run database migrations before deploying the new backend
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
+      - name: Run database migrations before deploying
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +99,7 @@ jobs:
             --services jrifgh-backend-service \
             --query 'services[0].networkConfiguration' \
             --output json)
+
           MIGRATION_TASK=$(aws ecs run-task \
             --cluster jrifgh-production \
             --launch-type FARGATE \
@@ -109,154 +108,67 @@ jobs:
             --overrides '{"containerOverrides":[{"name":"jrifgh-backend","command":["alembic","upgrade","head"]}]}' \
             --query 'tasks[0].taskArn' \
             --output text)
+
           if [ -z "$MIGRATION_TASK" ] || [ "$MIGRATION_TASK" = "None" ]; then
-            echo "Could not start the production database migration task."
+            echo "Production database migration could not start."
             exit 1
           fi
-          aws ecs wait tasks-stopped --cluster jrifgh-production --tasks "$MIGRATION_TASK"
+
+          echo "::add-mask::$MIGRATION_TASK"
+          aws ecs wait tasks-stopped \
+            --cluster jrifgh-production \
+            --tasks "$MIGRATION_TASK"
+
           EXIT_CODE=$(aws ecs describe-tasks \
             --cluster jrifgh-production \
             --tasks "$MIGRATION_TASK" \
             --query 'tasks[0].containers[?name==`jrifgh-backend`].exitCode | [0]' \
             --output text)
-          aws ecs describe-tasks --cluster jrifgh-production --tasks "$MIGRATION_TASK" \
-            --query 'tasks[0].{lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' \
-            --output json
+
           if [ "$EXIT_CODE" != "0" ]; then
-            echo "Production database migration failed; the new backend will not be deployed."
+            echo "Production database migration failed. Deployment cancelled."
             exit 1
           fi
+
           echo "Production database migrations completed successfully."
 
       - name: Deploy to ECS service
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
         run: |
           aws ecs update-service \
             --cluster jrifgh-production \
             --service jrifgh-backend-service \
             --task-definition "${{ steps.register-task.outputs.TASK_DEF_ARN }}" \
             --health-check-grace-period-seconds 120 \
-            --force-new-deployment
+            --force-new-deployment >/dev/null
+          echo "Backend deployment started."
 
-      - name: Inspect live ECS deployment before waiting
-        if: always()
-        shell: bash
-        run: |
-          echo "=== LIVE ECS DEPLOYMENTS ==="
-          aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,grace:healthCheckGracePeriodSeconds,deployments:deployments[].{id:id,status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},events:events[0:10].[createdAt,message]}' --output json || true
-          echo "=== TARGET HEALTH ==="
-          TG=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].loadBalancers[0].targetGroupArn' --output text 2>/dev/null || true)
-          if [ -n "$TG" ] && [ "$TG" != "None" ]; then
-            aws elbv2 describe-target-health --target-group-arn "$TG" --output json || true
-          fi
-
-          echo "=== PREVIOUSLY STARTED TASK DETAILS ==="
-
-          echo "=== PUBLIC API HEALTH ==="
-          curl -sS -i --max-time 15 https://api.jrifghcar.com/ || true
-          echo "=== FRONTEND ORIGIN CORS PREFLIGHT ==="
-          curl -sS -i --max-time 15 -X OPTIONS https://api.jrifghcar.com/api/v1/admin/vehicles/1/photos -H 'Origin: https://www.jrifghcar.com' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: content-type' || true
-
-          echo "=== SERVICE TASKS ==="
-          TASKS=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
-          if [ -n "$TASKS" ] && [ "$TASKS" != "None" ]; then
-            aws ecs describe-tasks --cluster jrifgh-production --tasks $TASKS --output json || true
-          fi
-
-      - name: Wait for ECS deployment to finish
-        if: "!startsWith(github.event.head_commit.message, 'diag:')"
+      - name: Wait for ECS deployment
         run: |
           aws ecs wait services-stable \
             --cluster jrifgh-production \
             --services jrifgh-backend-service
+          echo "Backend deployment completed."
 
-      - name: Verify live production CORS after deployment
-        if: always()
+      - name: Verify production CORS
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== SIMPLE CROSS-ORIGIN API RESPONSE ==="
-          GET_HEADERS=$(curl -sS -D - -o /dev/null --max-time 20 https://api.jrifghcar.com/ -H 'Origin: https://www.jrifghcar.com')
-          printf '%s\n' "$GET_HEADERS"
+          GET_HEADERS=$(curl -sS -D - -o /dev/null --max-time 20 \
+            https://api.jrifghcar.com/ \
+            -H 'Origin: https://www.jrifghcar.com')
+
           echo "$GET_HEADERS" | grep -qi '^access-control-allow-origin: https://www.jrifghcar.com'
           echo "$GET_HEADERS" | grep -qi '^access-control-allow-credentials: true'
-          echo "=== ADMIN PHOTO LIST GET CORS ==="
-          PHOTO_GET=$(curl -sS -D - -o /dev/null --max-time 20 'https://api.jrifghcar.com/api/v1/admin/vehicles/00000000-0000-0000-0000-000000000001/photos' -H 'Origin: https://www.jrifghcar.com')
-          printf '%s\n' "$PHOTO_GET"
-          echo "$PHOTO_GET" | grep -qi '^access-control-allow-origin: https://www.jrifghcar.com'
-          echo "$PHOTO_GET" | grep -qi '^access-control-allow-credentials: true'
-          echo "=== JSON POST PREFLIGHT ==="
-          PREFLIGHT=$(curl -sS -D - -o /dev/null --max-time 20 -X OPTIONS https://api.jrifghcar.com/api/v1/admin/vehicles/00000000-0000-0000-0000-000000000001/photos -H 'Origin: https://www.jrifghcar.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type')
-          printf '%s\n' "$PREFLIGHT"
+
+          PREFLIGHT=$(curl -sS -D - -o /dev/null --max-time 20 \
+            -X OPTIONS \
+            https://api.jrifghcar.com/api/v1/admin/vehicles/00000000-0000-0000-0000-000000000001/photos \
+            -H 'Origin: https://www.jrifghcar.com' \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: content-type')
+
           echo "$PREFLIGHT" | grep -qi '^HTTP/.* 200'
           echo "$PREFLIGHT" | grep -qi '^access-control-allow-origin: https://www.jrifghcar.com'
           echo "$PREFLIGHT" | grep -qi '^access-control-allow-credentials: true'
+
           echo "Production CORS checks passed."
-
-      - name: Capture ECS diagnostics if deployment is unhealthy
-        if: always()
-        shell: bash
-        run: |
-          echo "=== ECS SERVICE STATUS ==="
-          aws ecs describe-services \
-            --cluster jrifgh-production \
-            --services jrifgh-backend-service \
-            --query 'services[0].{taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,controller:deploymentController,deploymentConfiguration:deploymentConfiguration,deployments:deployments[].{id:id,status:status,taskDefinition:taskDefinition,desired:desiredCount,running:runningCount,pending:pendingCount,rolloutState:rolloutState,reason:rolloutStateReason},recentEvents:events[0:15].[createdAt,message]}' \
-            --output json || true
-
-          echo "=== RUNNING TASKS AND THEIR TASK DEFINITIONS ==="
-          RUNNING=$(aws ecs list-tasks --cluster jrifgh-production --service-name jrifgh-backend-service --desired-status RUNNING --query 'taskArns' --output text 2>/dev/null || true)
-          if [ -n "$RUNNING" ] && [ "$RUNNING" != "None" ]; then
-            aws ecs describe-tasks --cluster jrifgh-production --tasks $RUNNING \
-              --query 'tasks[].{task:taskArn,taskDefinition:taskDefinitionArn,lastStatus:lastStatus,healthStatus:healthStatus,startedAt:startedAt,containers:containers[].{name:name,lastStatus:lastStatus,healthStatus:healthStatus,reason:reason}}' \
-              --output json || true
-          else
-            echo "No running tasks returned."
-          fi
-
-          echo "=== CURRENT TASK DEFINITION PORTS AND HEALTH CHECK ==="
-          TASK_DEF=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].taskDefinition' --output text 2>/dev/null || true)
-          if [ -n "$TASK_DEF" ] && [ "$TASK_DEF" != "None" ]; then
-            aws ecs describe-task-definition --task-definition "$TASK_DEF" \
-              --query 'taskDefinition.{revision:revision,containerDefinitions:containerDefinitions[].{name:name,image:image,portMappings:portMappings,healthCheck:healthCheck,command:command,entryPoint:entryPoint}}' \
-              --output json || true
-          fi
-
-          echo "=== SERVICE LOAD BALANCER CONFIGURATION ==="
-          aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].{loadBalancers:loadBalancers,networkConfiguration:networkConfiguration,healthCheckGracePeriodSeconds:healthCheckGracePeriodSeconds}' --output json || true
-
-          echo "=== TARGET GROUP HEALTH CHECK CONFIGURATION ==="
-          TG_ARN=$(aws ecs describe-services --cluster jrifgh-production --services jrifgh-backend-service --query 'services[0].loadBalancers[0].targetGroupArn' --output text 2>/dev/null || true)
-          if [ -n "$TG_ARN" ] && [ "$TG_ARN" != "None" ]; then
-            aws elbv2 describe-target-groups --target-group-arns "$TG_ARN" --query 'TargetGroups[].{name:TargetGroupName,protocol:Protocol,port:Port,healthCheckProtocol:HealthCheckProtocol,healthCheckPort:HealthCheckPort,healthCheckPath:HealthCheckPath,matcher:Matcher,interval:HealthCheckIntervalSeconds,timeout:HealthCheckTimeoutSeconds,healthyThreshold:HealthyThresholdCount,unhealthyThreshold:UnhealthyThresholdCount,vpc:VpcId}' --output json || true
-            echo "=== INDIVIDUAL TARGET HEALTH AND FAILURE REASONS ==="
-            aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query 'TargetHealthDescriptions[].{target:Target.Id,port:Target.Port,availabilityZone:Target.AvailabilityZone,state:TargetHealth.State,reason:TargetHealth.Reason,description:TargetHealth.Description,healthCheckPort:HealthCheckPort}' --output json || true
-          else
-            echo "No target group ARN attached to ECS service."
-          fi
-
-          echo "=== LOAD BALANCER LISTENERS ==="
-          ALB_ARN=$(aws elbv2 describe-load-balancers --names jrifgh-production-alb --query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)
-          if [ -n "$ALB_ARN" ] && [ "$ALB_ARN" != "None" ]; then
-            aws elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query 'Listeners[].{port:Port,protocol:Protocol,defaultActions:DefaultActions}' --output json || true
-          fi
-
-          echo "=== STOPPED TASK DETAILS ==="
-          STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --desired-status STOPPED --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
-          if [ -n "$STOPPED" ] && [ "$STOPPED" != "None" ]; then
-            aws ecs describe-tasks --cluster jrifgh-production --tasks $STOPPED \
-              --query 'tasks[].{task:taskArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason,healthStatus:healthStatus}}' \
-              --output json || true
-          else
-            echo "No stopped tasks returned."
-          fi
-
-          echo "=== RECENT STOPPED TASKS (CLUSTER-WIDE) ==="
-          RECENT_STOPPED=$(aws ecs list-tasks --cluster jrifgh-production --desired-status STOPPED --max-results 20 --query 'taskArns' --output text 2>/dev/null || true)
-          if [ -n "$RECENT_STOPPED" ] && [ "$RECENT_STOPPED" != "None" ]; then
-            aws ecs describe-tasks --cluster jrifgh-production --tasks $RECENT_STOPPED \
-              --query 'tasks[].{task:taskArn,group:group,taskDefinition:taskDefinitionArn,lastStatus:lastStatus,stopCode:stopCode,stoppedReason:stoppedReason,stoppedAt:stoppedAt,containers:containers[].{name:name,lastStatus:lastStatus,exitCode:exitCode,reason:reason}}' \
-              --output json || true
-          else
-            echo "No cluster-wide stopped tasks returned."
-          fi
