@@ -162,7 +162,7 @@ Potential future improvements include:
 * Reviewing workflow permissions and reducing them where possible.
 * Reviewing access to production deployment logs.
 * Restricting IAM permissions to the minimum required resources.
-* Introducing automated dependency and vulnerability scanning.
+* Reviewing and maintaining automated dependency and vulnerability scanning.
 * Reviewing branch protection and required status checks.
 
 These are improvement opportunities, not claims that every control has already been implemented.
@@ -183,3 +183,20 @@ The JRIFGH CI/CD implementation demonstrates practical experience with:
 * CI/CD security review.
 
 The objective is to make backend deployments repeatable, controlled, and secure.
+
+## 13. Automated DevSecOps Security Scanning
+
+JRIFGH integrates four security tools into its GitHub Actions workflows:
+
+| Tool | Security purpose |
+|---|---|
+| npm audit | Scans frontend npm dependencies for known vulnerabilities. |
+| pip-audit | Checks backend Python dependencies against known vulnerability advisories. |
+| GitHub CodeQL | Performs static application security analysis of Python and JavaScript/TypeScript code. |
+| Trivy | Scans the backend Docker image for operating-system and library vulnerabilities. |
+
+Deployment security gate
+
+Trivy is integrated into the backend image deployment workflow. It scans for HIGH and CRITICAL vulnerabilities and is configured to fail the workflow when matching findings are detected, preventing subsequent deployment steps from proceeding.
+
+These tools provide dependency, source-code, and container security checks throughout the development and deployment lifecycle.
