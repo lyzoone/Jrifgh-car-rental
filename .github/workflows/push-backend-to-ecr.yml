@@ -43,6 +43,17 @@ jobs:
           docker build -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" ./backend >/dev/null
           docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG" >/dev/null
 
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.login-ecr.outputs.registry }}/jrifgh-backend:${{ github.sha }}-${{ github.run_attempt }}
+          format: table
+          exit-code: '1'
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          scanners: vuln
+
       - name: Download current ECS task definition
         run: |
           aws ecs describe-task-definition \
