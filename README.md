@@ -131,6 +131,7 @@ Network Security	AWS network architecture and database isolation.
 Secrets Management	Protection and retrieval of application secrets.
 CI/CD Security	GitHub Actions deployment pipeline and security controls.
 Security Policy	Responsible vulnerability reporting instructions.
+AWS Pause and Restart Guide	Checklist for safely pausing AWS hosting and rebuilding the environment later.
 
 ⸻
 
